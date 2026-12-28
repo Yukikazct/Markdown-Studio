@@ -1,0 +1,252 @@
+import {referenceAt,resolveReferences} from './equations.mjs';
+import MarkdownIt from 'markdown-it';
+import footnote from 'markdown-it-footnote';
+import mark from 'markdown-it-mark';
+import ins from 'markdown-it-ins';
+import sub from 'markdown-it-sub';
+import sup from 'markdown-it-sup';
+import deflist from 'markdown-it-deflist';
+import {full as emoji} from 'markdown-it-emoji';
+import hljs from 'highlight.js/lib/common';
+import DOMPurify from 'dompurify';
+import katex from 'katex';
+import {analyze,escapeHtml as esc,contentsHtml,inlineFormula,formulaBlock,completeBlock,blockTeX,isToc,noHeader,parseTable} from './model.mjs';
+
+const settings={id:'',remote:false,dark:false,engine:'mathjax'};
+export function configureRenderer(options) { Object.assign(settings,options); }
+const md=new MarkdownIt({html:true,breaks:true,linkify:true,typographer:false})
+  .use(footnote).use(mark).use(ins).use(sub).use(sup).use(deflist).use(emoji,{shortcuts:{}});
+const mathHTML=(tex,display)=>'<span class="tex'+(display?' tex-block':'')+'" data-tex="'+esc(tex)+'">'+esc(tex)+'</span>';
+const lineAt=(s,i)=>s.src.slice(s.bMarks[i]+s.tShift[i],s.eMarks[i]);
+
+md.inline.ruler.before('escape','math',(state,silent)=>{
+  const ch=state.src[state.pos];
+  if (ch!=='$' && ch!=='\\') return false;
+  const ref=referenceAt(state.src,state.pos,state.env?.labels);
+  if (ref?.href) {
+    if (!silent) {
+      const token=state.push('equation_ref','a',0);token.meta=ref;
+    }
+    state.pos+=ref.raw.length;
+    return true;
+  }
+  const m=inlineFormula(state.src,state.pos);
+  if (!m || m.end>state.posMax) return false;
+  if (!silent) {
+    const token=state.push('formula','span',0);
+    token.content=m.tex;
+    token.meta=m.display;
+  }
+  state.pos=m.end;
+  return true;
+});
+md.renderer.rules.equation_ref=(tokens,i)=>{
+  const ref=tokens[i].meta;
+  return '<a class="eq-link" href="'+esc(ref.href)+'">'+esc(ref.text)+'</a>';
+};
+md.renderer.rules.formula=(tokens,i,options,env)=>mathHTML(resolveReferences(tokens[i].content,env.labels),tokens[i].meta);
+export function equationHTML(equation,labels) {
+  const show=!equation.skip && (settings.numberEquations || equation.label || equation.explicit);
+  const content=mathHTML(resolveReferences(equation.value,labels),true);
+  return '<div class="math-block'+(show?' numbered':'')+'" id="'+equation.id+'">'+content+
+    (show?'<span class="eq-number">'+esc(equation.printed)+'</span>':'')+'</div>';
+}
+md.block.ruler.before('fence','studio_block',(s,i,end,silent)=>{
+  if (s.sCount[i]-s.blkIndent>=4) return false;
+  const line=lineAt(s,i), next=i+1<end?lineAt(s,i+1):'';
+  let kind, j=i;
+  const formula=formulaBlock(line);
+  if (isToc(line)) kind='contents';
+  else if (formula && completeBlock(s.src,s.bMarks[i]+s.tShift[i],line)) {
+    kind='equation';
+    if (blockTeX(line)===null) {
+      j++;
+      while (j<end && !lineAt(s,j).trimEnd().endsWith(formula.close)) j++;
+      if (j>=end) return false;
+    }
+  } else if (noHeader(line,next)) {
+    kind='simple_table';
+    while (j+1<end && /^\s*\|/.test(lineAt(s,j+1))) j++;
+  } else if (i===0 && /^---\s*$/.test(line) && /^[\w\u3400-\u9fff ._-]+:/.test(next)) {
+    kind='metadata';
+    j++;
+    while (j<end && !/^(---|\.\.\.)\s*$/.test(lineAt(s,j))) j++;
+    if (j===end) return false;
+  } else return false;
+  if (silent) return true;
+  const t=s.push(kind,'div',0);
+  t.map=[i,j+1];
+  if (kind==='equation') t.meta={from:s.bMarks[i]};
+  t.block=true;
+  t.content=s.getLines(i,j+1,s.blkIndent,false);
+  s.line=j+1;
+  return true;
+},{alt:['paragraph','reference','blockquote','list']});
+md.renderer.rules.contents=(_t,_i,_opts,env)=>contentsHtml(env.headings||[]);
+md.renderer.rules.equation=(t,i,_opts,env)=>{
+  // A quote or list can contain math that has no top-level document entry.
+  // Match by its own source offset to avoid shifting every following equation.
+  const eq=env.equations?.get(t[i].meta.from);
+  const tex=blockTeX(t[i].content)??t[i].content;
+  const html=eq?equationHTML(eq,env.labels):mathHTML(resolveReferences(tex,env.labels),true);
+  return '<div data-line="'+(t[i].map[0]+1)+'">'+html+'</div>\n';
+};
+md.renderer.rules.metadata=(t,i)=>'<pre class="metadata">'+esc(t[i].content)+'</pre>\n';
+md.renderer.rules.simple_table=(t,i)=>{
+  const {rows,align}=parseTable(t[i].content);
+  return '<table><tbody>'+rows.slice(1).map(row=>'<tr>'+row.map((val,c)=>
+    '<td align="'+align[c]+'">'+md.renderInline(val)+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+};
+md.core.ruler.after('inline','studio_tokens',s=>{
+  const tokens=s.tokens, headings=s.env.headings||[];
+  let h=0;
+  tokens.forEach((t,i)=>{
+    if (t.type==='heading_open') {
+      const entry=headings[h++];
+      if (entry) t.attrSet('id',entry.id);
+    }
+    if (t.map && t.level===0 && t.type!=='inline') t.attrSet('data-line',String(t.map[0]+1));
+    if (t.type==='th_open'||t.type==='td_open') {
+      const align=t.attrGet('style')?.match(/text-align:\s*(left|center|right)/);
+      if (align) t.attrSet('align',align[1]);
+    }
+    if (t.type==='inline' && tokens[i-2]?.type==='list_item_open' && t.children?.[0]?.type==='text') {
+      const task=/^\[([ xX])\]([ \t]+|$)/.exec(t.children[0].content);
+      if (!task) return;
+      tokens[i-2].attrJoin('class','task-item');
+      t.children[0].content=t.children[0].content.slice(task[0].length);
+      const checkbox=new s.Token('html_inline','',0);
+      checkbox.content='<input type="checkbox" disabled'+(task[1]!==' '?' checked':'')+'> ';
+      t.children.unshift(checkbox);
+    }
+  });
+});
+export function codeHtml(source,lang='') {
+  const language=lang.trim().split(/\s/)[0].toLowerCase();
+  if (language==='mermaid') return '<div class="diagram"><pre>'+esc(source)+'</pre></div>';
+  let value=esc(source);
+  if (language && source.length<250000 && hljs.getLanguage(language)) {
+    try { value=hljs.highlight(source,{language,ignoreIllegals:true}).value; } catch {}
+  }
+  return '<pre class="hljs"><code>'+value+'</code>'+(language?'<span class="lang-label">'+esc(language)+'</span>':'')+'</pre>';
+}
+md.renderer.rules.fence=(t,i)=>'<div class="code-block" data-line="'+(t[i].map[0]+1)+'">'+codeHtml(t[i].content.replace(/\n$/,''),t[i].info)+'</div>\n';
+
+export function imageUrl(src) {
+  if (!src) return '';
+  if (/^data:image\/(?:jpeg|png|gif|webp|svg\+xml|avif|bmp|tiff|x-icon);base64,/i.test(src)) return src;
+  if (/^https?:\/\//i.test(src)) return settings.remote?src:'';
+  if (/^[a-z0-9+.-]+:/i.test(src) && !/^file:\/\//i.test(src)) return '';
+  return 'studio-image://'+settings.id+'/image?path='+encodeURIComponent(src);
+}
+export function sanitize(raw) {
+  const safe=DOMPurify.sanitize(raw,{
+    USE_PROFILES:{html:true},FORBID_TAGS:['style','script','form','textarea','button','audio','video','iframe','object','embed','base','meta','link','source','picture','template','select','option'],
+    FORBID_ATTR:['style','srcset','autofocus','formaction','ping','contenteditable','tabindex','accesskey','name','autoplay','target','is'],
+    ALLOW_DATA_ATTR:false, ADD_ATTR:['data-tex','data-graph','data-line']
+  });
+  const template=document.createElement('template');
+  template.innerHTML=safe;
+  for (const img of template.content.querySelectorAll('img')) {
+    const src=img.getAttribute('src') || '';
+    const url=imageUrl(src);
+    if (url) { img.src=url; img.referrerPolicy='no-referrer'; }
+    else {
+      const label=document.createElement('span');
+      label.className='image-note';
+      label.textContent='图像 · '+(img.alt||'未载入');
+      label.title='可以在偏好设置中启用远程图像';
+      img.replaceWith(label);
+    }
+  }
+  for (const input of template.content.querySelectorAll('input')) {
+    if (input.type!=='checkbox') input.remove();
+    else input.disabled=true;
+  }
+  return template.innerHTML;
+}
+export function renderMarkdown(text,model) {
+  const {headings,equations,labels}=model || analyze(text);
+  return sanitize(md.render(text,{headings,equations:new Map(equations.map(eq=>[eq.from,eq])),labels}));
+}
+export const inlineHTML = s => sanitize(md.renderInline(s));
+export const emojiText = s => md.renderInline(s).replace(/<[^>]+>/g,'');
+export function imageInfo(s) {
+  const token=md.parseInline(s,{})[0]?.children?.find(t=>t.type==='image');
+  return token ? {src:token.attrGet('src'),title:token.attrGet('title'),alt:token.content} : null;
+}
+
+const scripts=new Map();
+function script(filename) {
+  if (!scripts.has(filename)) scripts.set(filename,new Promise((resolve,reject)=>{
+    const node=document.createElement('script');
+    node.onload=resolve;
+    node.onerror=()=>reject(Error('本地组件未能加载'));
+    node.src='build/'+filename;
+    document.head.append(node);
+  }));
+  return scripts.get(filename);
+}
+let mjReady;
+function mathReady() {
+  if (mjReady) return mjReady;
+  window.MathJax={
+    startup:{typeset:false}, options:{enableMenu:false,enableAssistiveMml:false},
+    tex:{packages:['base','ams','boldsymbol','braket','cancel','cases','color','configmacros','enclose',
+      'extpfeil','mathtools','mhchem','newcommand','noerrors','noundefined','physics','textmacros','unicode','verb'],
+      maxBuffer:32768,maxMacros:1500},
+    svg:{fontCache:'none'}
+  };
+  mjReady=script('mathjax.js').then(()=>window.MathJax.startup.promise);
+  return mjReady;
+}
+const formulas=new Map();
+async function typeset(node) {
+  if (node.dataset.rendered) return;
+  const tex=node.dataset.tex || '', display=node.classList.contains('tex-block');
+  const key=settings.engine+display+tex;
+  node.dataset.rendered='1';
+  node.title=tex;
+  try {
+    if (formulas.has(key)) node.innerHTML=formulas.get(key);
+    else {
+      if (settings.engine!=='katex') await mathReady();
+      if (settings.engine==='katex') throw Error('KaTeX');
+      const result=window.MathJax.tex2svg(tex,{display,em:16,ex:8,containerWidth:900});
+      if (result.querySelector('merror,[data-mjx-error]')) throw Error('LaTeX');
+      node.replaceChildren(result);
+      formulas.set(key,node.innerHTML);
+      if (formulas.size>260) formulas.delete(formulas.keys().next().value);
+    }
+  } catch {
+    try { katex.render(tex,node,{displayMode:display,throwOnError:true,trust:false,strict:'ignore'}); }
+    catch { node.textContent=tex;node.classList.add('math-error');node.title='请检查公式语法'; }
+  }
+}
+let sequence=0,graphLoad;
+async function drawGraph(node) {
+  if (node.dataset.rendered || !node.querySelector('pre')) return;
+  node.dataset.rendered='1';
+  try {
+    if (!graphLoad) graphLoad=script('mermaid.js').then(()=>{
+      window.mermaid.initialize({startOnLoad:false,theme:settings.dark?'dark':'neutral',securityLevel:'strict',
+        flowchart:{htmlLabels:false},htmlLabels:false,suppressErrorRendering:true,maxTextSize:50000,
+        fontFamily:'-apple-system, PingFang SC, sans-serif'});
+    });
+    await graphLoad;
+    const graph=node.querySelector('pre').textContent;
+    const id='studio-graph-'+(++sequence);
+    const {svg}=await window.mermaid.render(id,graph);
+    const graphic=DOMPurify.sanitize(svg,{USE_PROFILES:{svg:true,svgFilters:true},FORBID_TAGS:['script','foreignObject','image','a']});
+    node.innerHTML=graphic;
+  } catch {
+    node.classList.add('diagram-error');
+    node.title='暂时无法渲染，点击检查图表语法';
+  }
+}
+export async function enhance(root) {
+  await Promise.all([
+    ...Array.from(root.querySelectorAll('.tex[data-tex]'),typeset),
+    ...Array.from(root.querySelectorAll('.diagram'),drawGraph)
+  ]);
+}

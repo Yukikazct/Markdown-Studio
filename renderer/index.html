@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src studio-image: data: blob: https: http:; connect-src 'self' studio-image:; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <title>Markdown Studio</title>
+  <link href="build/katex.min.css" rel="stylesheet">
+  <link href="article.css" rel="stylesheet">
+  <link href="styles.css" rel="stylesheet">
+  <script src="build/app.js" defer></script>
+</head>
+<body data-view="writing">
+  <header class="titlebar">
+    <div class="toolbar-left">
+      <button title="显示或隐藏侧边栏  ⇧⌘L" data-action="sidebar" id="sidebarBtn"><i data-icon="PanelLeft" data-size="17"></i></button>
+      <button title="打开文件  ⌘O" data-action="open"><i data-icon="FolderOpen" data-size="17"></i></button>
+      <button title="新建文稿  ⌘N" data-action="new"><i data-icon="FilePlus2"></i></button>
+    </div>
+    <div class="title" id="title"><span id="fileName">Markdown Studio</span><span id="unsaved" hidden>已编辑</span></div>
+    <div class="toolbar-right">
+      <button title="保存  ⌘S" data-action="save"><i data-icon="Save"></i></button>
+      <button title="查找  ⌘F" data-action="find"><i data-icon="Search"></i></button>
+      <button title="更多操作" data-action="menu" id="moreBtn"><i data-icon="Ellipsis" data-size="19"></i></button>
+    </div>
+  </header>
+  <main id="layout">
+    <aside id="side" aria-label="文稿导航">
+      <div class="side-tabs">
+        <button data-action="files" id="filesTab">文件</button>
+        <button data-action="outline" id="outlineTab" class="current">大纲</button>
+        <div class="spacer"></div>
+        <button id="bookmarks" title="只看书签"><i data-icon="Bookmark" data-size="14"></i></button>
+        <button id="sideSearch" title="筛选标题"><i data-icon="Search" data-size="14"></i></button>
+        <button id="sideControl" title="全部折叠"><i data-icon="ChevronsDownUp" data-size="15"></i></button>
+      </div>
+      <div class="side-field" id="sideField" hidden>
+        <i data-icon="Search" data-size="13"></i><input id="sideInput" placeholder="筛选标题" type="search" aria-label="筛选">
+      </div>
+      <nav id="outline" aria-label="章节大纲"></nav>
+      <nav id="files" hidden aria-label="文件树"></nav>
+      <div class="side-foot"><button data-action="folder" title="打开文件夹" id="folderBtn"><i data-icon="FolderOpen" data-size="15"></i><span id="folderName">打开文件夹</span></button>
+        <button data-action="settings" title="偏好设置  ⌘,"><i data-icon="Settings" data-size="15"></i></button>
+      </div>
+    </aside>
+    <div id="grip" role="separator" aria-label="侧边栏宽度"></div>
+    <section id="paper">
+      <div id="progress" hidden><div id="progressBar"></div></div>
+      <div id="work">
+        <div id="editor"></div>
+        <div id="reading"><article id="preview" class="prose"></article></div>
+      </div>
+      <footer id="status">
+        <div class="status-left">
+          <button data-action="toggleSource" id="sourceBtn" title="切换源代码  ⌘/"><i data-icon="CodeXml"></i></button>
+          <button data-action="views" id="viewBtn"><span id="viewName">写作</span><i data-icon="ChevronDown" data-size="12"></i></button>
+          <span id="saveStatus"></span>
+        </div>
+        <div class="spacer"></div>
+        <button data-action="chapters" id="chapter" hidden><i data-icon="Bookmark" data-size="12"></i><span id="chapterName"></span></button>
+        <div class="spacer"></div>
+        <span id="percent" hidden></span>
+        <span id="position"></span>
+        <button data-action="stats" id="count" title="文稿统计">0 字</button>
+      </footer>
+    </section>
+  </main>
+  <div id="pop" hidden></div>
+  <dialog id="modal">
+    <form id="form" method="dialog">
+      <header><h2 id="dialogTitle"></h2><button value="cancel" formnovalidate title="关闭"><i data-icon="X" data-size="17"></i></button></header>
+      <div id="dialogBody"></div>
+      <footer id="dialogFoot"><button class="standard" value="cancel" formnovalidate>取消</button><button class="standard primary" id="accept" value="ok">确定</button></footer>
+    </form>
+  </dialog>
+  <div role="status" id="toast" hidden></div>
+</body>
+</html>

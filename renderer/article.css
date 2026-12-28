@@ -1,0 +1,116 @@
+/* The same typesetting rules are used in the editor, reading view and exported HTML. */
+:root {
+  --paper:#fff; --ink:#333437; --muted:#747a81; --quiet:#92969b; --hairline:#e3e5e8;
+  --link:#336994; --code-bg:#f6f7f8; --row:#f8f9fa; --quotebar:#d9dcdf; --quote:#687079;
+  --table-border:#dfe2e5; --mark:#fff0a5; --font-size:16px; --measure:800px; --leading:1.78;
+  --body-font:"Helvetica Neue",-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  --mono:"SFMono-Regular","Menlo","Cascadia Code","Liberation Mono",monospace;
+}
+.prose,.writing .cm-content {
+  font:var(--font-size)/var(--leading) var(--body-font);color:var(--ink);word-wrap:break-word;
+  text-rendering:optimizeLegibility; -webkit-font-smoothing:antialiased; tab-size:4;
+}
+.prose {width:100%;max-width:var(--measure);margin:auto}
+.prose :is(h1,h2,h3,h4,h5,h6),.writing .cm-line.heading {
+  font-family:var(--body-font);color:var(--ink);font-weight:650;line-height:1.36;letter-spacing:-.018em;
+  scroll-margin:32px 0;overflow-wrap:anywhere
+}
+.prose :is(h1,h2,h3,h4,h5,h6){margin:1.27em 0 .67em}
+.prose h1,.writing .h1 {font-size:2.1em;border-bottom:1px solid var(--hairline);padding-bottom:.25em;letter-spacing:-.035em}
+.prose h2,.writing .h2 {font-size:1.62em;border-bottom:1px solid var(--hairline);padding-bottom:.25em}
+.prose h3,.writing .h3 {font-size:1.33em}
+.prose h4,.writing .h4 {font-size:1.12em}
+.prose h5,.writing .h5 {font-size:1em}
+.prose h6,.writing .h6 {font-size:.95em;color:var(--muted)}
+.prose>:first-child {margin-top:0}
+.prose :is(p,ul,ol,dl,blockquote,pre,table,.diagram,.toc,.math-block) {margin:.92em 0}
+.prose a,.writing :is(.link,a,.footnote) {color:var(--link);text-decoration:underline;text-underline-offset:2px;cursor:pointer}
+.prose :is(b,strong),.writing .strong {font-weight:700}
+.prose em,.writing .em {font-style:italic}
+.prose :is(s,del),.writing .strike {text-decoration:line-through}
+.prose :is(mark),.writing .highlight {background:var(--mark);color:inherit;padding:0 .04em}
+.prose :is(u,ins),.writing .underline {text-decoration:underline;text-underline-offset:3px}
+.prose sup,.writing :is(.sup,.footnote) {font-size:.78em;vertical-align:super;line-height:1}
+.prose sub,.writing .sub {font-size:.78em;vertical-align:sub;line-height:1}
+.prose hr,.writing hr {margin:1.6em 0;height:2px;border:none;background:var(--hairline)}
+.prose :is(ul,ol) {padding-left:1.65em}
+.prose :is(ul,ol) :is(ul,ol) {margin:0}
+.prose li {margin:.2em 0}
+.prose li>p {margin:0}
+.prose li.task-item{list-style:none}
+.prose input[type="checkbox"],.writing .task-box {accent-color:var(--link);vertical-align:-.06em;margin:0 .15em 0 0;width:.93em;height:.93em;font:inherit}
+.prose li.task-item>input {margin-left:-1.5em}
+.prose input:disabled{opacity:.9}
+.prose .task-item:has(>input:checked),.writing .completed {color:var(--muted);text-decoration:line-through;text-decoration-color:var(--quiet)}
+.prose blockquote,.writing .cm-line.quote-line {border-left:.23em solid var(--quotebar);padding:.1em 0 .1em 1em;color:var(--quote)}
+.prose blockquote>:first-child {margin-top:0}
+.prose blockquote>:last-child {margin-bottom:0}
+.prose :is(code,kbd),.writing .inline-code {
+  font:.89em/1.45 var(--mono);border:1px solid var(--hairline);background:var(--code-bg);border-radius:4px;padding:.07em .3em;
+  box-decoration-break:clone;-webkit-box-decoration-break:clone;
+}
+.prose pre,.writing pre,.writing .cm-line.raw-block {
+  background:var(--code-bg);font:.86em/1.7 var(--mono);text-align:left;white-space:pre;word-break:normal;
+  overflow-wrap:normal;position:relative;
+}
+.prose pre,.writing pre {border-radius:6px;overflow:auto;padding:1.12em 1.32em;border:1px solid var(--hairline)}
+.prose pre code,.writing pre code {font:inherit;padding:0;border:0;background:none;color:inherit}
+.prose pre.metadata,.writing pre.metadata {color:var(--muted);font-size:.85em;white-space:pre-wrap}
+.prose .lang-label,.writing .lang-label {position:absolute;right:12px;top:7px;font-size:11px;color:var(--muted);user-select:none}
+.prose table,.writing table {width:100%;border-spacing:0;border-collapse:collapse;font-size:.97em;line-height:1.65}
+.prose :is(td,th),.writing :is(td,th) {padding:.43em .88em;border:1px solid var(--table-border);min-width:44px;white-space:normal;overflow-wrap:anywhere}
+.prose th,.writing th {font-weight:650;text-align:left}
+.prose [align=right],.writing [align=right]{text-align:right}
+.prose [align=center],.writing [align=center]{text-align:center}
+.prose tbody tr:nth-child(even),.writing tr:nth-child(even) td{background:var(--row)}
+.prose img,.writing img {max-width:100%;height:auto;vertical-align:middle;object-fit:contain}
+.prose p>img:only-child {display:block;margin:1em auto}
+.image-note,.math-error {color:var(--muted);background:var(--code-bg);font-size:.9em}
+.toc {display:flex;flex-direction:column;line-height:1.85;font-size:.95em}
+.prose .toc a,.writing .toc a {text-decoration:none;max-width:max-content}
+.toc a:hover {text-decoration:underline}
+.toc-depth-1{margin-left:1.4em}.toc-depth-2{margin-left:2.8em}.toc-depth-3{margin-left:4.2em}.toc-depth-4{margin-left:5.6em}.toc-depth-5{margin-left:7em}
+.diagram,.math-block,.tex-block,.math-edit-preview {display:block;text-align:center;overflow-x:auto;max-width:100%}
+.math-block,.tex-block,.math-edit-preview {padding:.2em 0}
+.tex {white-space:normal;cursor:inherit}
+.tex mjx-container {display:inline-block!important;max-width:100%;text-indent:0;line-height:0}
+.tex mjx-container[display=true] {margin:.35em 0!important}
+.tex mjx-container svg {display:inline-block;vertical-align:baseline;overflow:visible}
+.tex svg,.diagram svg {background:transparent;color:inherit}
+.diagram {line-height:normal;white-space:normal}
+.diagram>svg {min-width:min(330px,100%);max-width:100%;height:auto}
+.diagram-error pre {white-space:pre-wrap}
+.footnotes {font-size:.88em;color:var(--muted)}
+.footnote-ref a,.footnote-backref {text-decoration:none}
+.hljs-comment,.hljs-quote {color:#838990;font-style:italic}
+.hljs-keyword,.hljs-selector-tag,.hljs-section,.hljs-tag {color:#9c3592}
+.hljs-name,.hljs-number,.hljs-literal,.hljs-variable,.hljs-template-variable,.hljs-attr {color:#096a93}
+.hljs-string,.hljs-doctag,.hljs-regexp,.hljs-addition {color:#287446}
+.hljs-title,.hljs-built_in,.hljs-type,.hljs-class .hljs-title {color:#2459ae}
+.hljs-meta,.hljs-symbol,.hljs-bullet,.hljs-link,.hljs-deletion {color:#ab482b}
+.dark .hljs-keyword,.dark .hljs-selector-tag,.dark .hljs-section,.dark .hljs-tag {color:#da94e1}
+.dark :is(.hljs-name,.hljs-number,.hljs-literal,.hljs-variable,.hljs-template-variable,.hljs-attr) {color:#88d4db}
+.dark :is(.hljs-string,.hljs-doctag,.hljs-regexp,.hljs-addition) {color:#aed190}
+.dark :is(.hljs-title,.hljs-built_in,.hljs-type,.hljs-class .hljs-title) {color:#91bcff}
+.dark :is(.hljs-meta,.hljs-symbol,.hljs-bullet,.hljs-link,.hljs-deletion) {color:#f39a78}
+@media print {
+  * {-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  body, .prose {margin:0!important;max-width:none!important;padding:0!important;background:white!important}
+  .prose h1,.prose h2,.prose h3,.prose h4 {break-after:avoid}
+  pre,blockquote,tr,img,.math-block,.diagram,.tex-block{break-inside:avoid}
+  .prose pre {white-space:pre-wrap;overflow-wrap:anywhere}
+  .prose table{table-layout:fixed}.prose a{word-break:break-word}
+  p{orphans:3;widows:3}
+}
+
+/* Keep the accessible MathML tree available without painting it on top of the SVG. */
+.tex mjx-assistive-mml {
+  position:absolute!important;width:1px!important;height:1px!important;
+  clip-path:inset(50%)!important;overflow:hidden!important;white-space:nowrap!important
+}
+.cjk :is(.prose,.writing .cm-content) {line-break:strict;text-autospace:normal;text-spacing-trim:trim-start}
+.cjk :is(code,pre,kbd,.tex,.inline-code,.raw-block,.diagram,.syntax-mark,.editing-inline) {text-autospace:no-autospace;text-spacing-trim:space-all;line-break:auto}
+.math-block.numbered {display:grid;align-items:center;grid-template-columns:minmax(32px,auto) minmax(0,1fr) minmax(32px,auto);gap:.6em}
+.math-block.numbered::before{content:""}
+.eq-number {color:var(--muted);font:1em Georgia,serif;text-align:right}
+.eq-link {cursor:pointer;color:var(--link);text-decoration:underline;text-underline-offset:.15em}

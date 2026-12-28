@@ -1,0 +1,129 @@
+{
+  "name": "markdown-studio",
+  "version": "2.1.0",
+  "description": "A local-first Markdown writing and reading app for macOS",
+  "main": "main.js",
+  "author": "Yukikazct",
+  "license": "SEE LICENSE IN LICENSE",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Yukikazct/Markdown-Studio.git"
+  },
+  "homepage": "https://github.com/Yukikazct/Markdown-Studio",
+  "scripts": {
+    "build": "node scripts/build.cjs",
+    "start": "npm run build && electron .",
+    "dev": "npm start",
+    "test": "node --test tests/*.test.cjs",
+    "test:app": "npm run build && node tests/electron.cjs && node tests/typing.cjs && node tests/lifecycle.cjs && node tests/reading.cjs && node tests/academic.cjs && node tests/edge.cjs",
+    "dist": "npm run build && electron-builder --mac --arm64",
+    "dist:dir": "npm run build && electron-builder --dir --mac --arm64",
+    "check": "npm test && npm run test:app",
+    "test:release": "STUDIO_BINARY=\"$PWD/dist/$npm_package_version/mac-arm64/Markdown Studio.app/Contents/MacOS/Markdown Studio\" npm run test:app",
+    "verify": "node tests/distribution.cjs"
+  },
+  "devDependencies": {
+    "@codemirror/autocomplete": "^6.20.4",
+    "@codemirror/commands": "^6.11.2",
+    "@codemirror/lang-markdown": "^6.5.3",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/search": "^6.7.3",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.5",
+    "@lezer/common": "^1.5.7",
+    "@lezer/highlight": "^1.2.5",
+    "@lezer/markdown": "^1.8.3",
+    "dompurify": "^3.5.2",
+    "electron": "^39.2.6",
+    "electron-builder": "^26.0.12",
+    "esbuild": "^0.28.2",
+    "highlight.js": "^11.13.0",
+    "katex": "^0.19.4",
+    "lucide": "^1.96.0",
+    "markdown-it": "^15.2.2",
+    "markdown-it-deflist": "^4.0.1",
+    "markdown-it-emoji": "^3.1.1",
+    "markdown-it-footnote": "^4.2.0",
+    "markdown-it-ins": "^4.0.0",
+    "markdown-it-mark": "^4.0.0",
+    "markdown-it-sub": "^2.0.0",
+    "markdown-it-sup": "^2.0.0",
+    "mathjax": "^3.2.2",
+    "mermaid": "^13.0.0",
+    "playwright-core": "^1.66.1",
+    "turndown": "^7.2.5",
+    "turndown-plugin-gfm": "^1.0.2"
+  },
+  "build": {
+    "appId": "com.markdownstudio.app",
+    "productName": "Markdown Studio",
+    "copyright": "Copyright (c) 2026 Yukikazct",
+    "extraResources": [
+      { "from": "LICENSE", "to": "LICENSE.txt" },
+      { "from": "renderer/build/THIRD_PARTY_NOTICES.txt", "to": "THIRD_PARTY_NOTICES.txt" }
+    ],
+    "files": [
+      "LICENSE",
+      "main.js",
+      "preload.js",
+      "native/**/*",
+      "renderer/index.html",
+      "renderer/*.css",
+      "renderer/build/**/*",
+      "assets/studio.png",
+      "assets/manual.md",
+      "示例/读懂正态分布.md",
+      "示例/正态分布.svg"
+    ],
+    "mac": {
+      "category": "public.app-category.productivity",
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "arm64"
+          ]
+        }
+      ],
+      "icon": "assets/studio.icns",
+      "identity": "-",
+      "extendInfo": {
+        "NSHighResolutionCapable": true
+      },
+      "hardenedRuntime": false
+    },
+    "dmg": {
+      "title": "Markdown Studio",
+      "writeUpdateInfo": false
+    },
+    "fileAssociations": [
+      {
+        "ext": [
+          "md",
+          "markdown",
+          "mdown",
+          "mkdn",
+          "mkd",
+          "qmd",
+          "mdx"
+        ],
+        "name": "Markdown document",
+        "role": "Editor",
+        "isPackage": false
+      }
+    ],
+    "directories": {
+      "output": "dist/2.1.0"
+    }
+  },
+  "dependencies": {
+    "iconv-lite": "^0.7.3",
+    "diff": "^10.0.1"
+  }
+}
