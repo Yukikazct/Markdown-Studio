@@ -2,6 +2,7 @@ const fs=require('node:fs');
 const path=require('node:path');
 const assert=require('node:assert/strict');
 const {launch,setup,results,appRoot}=require('./harness.cjs');
+const {assertPdfText}=require('./pdf-text.cjs');
 
 async function run() {
   const tmp=setup();
@@ -71,8 +72,7 @@ async function run() {
     await app.evaluate(({dialog},file)=>dialog.showSaveDialog=async()=>({filePath:file,canceled:false}),pdf);
     await action('export','pdf');
     for (let i=0;i<140&&!fs.existsSync(pdf);i++) await p.waitForTimeout(90);
-    const printed=require('node:child_process').execFileSync('pdftotext',[pdf,'-'],{encoding:'utf8'}).replace(/\s/g,'');
-    assert(printed.includes('读懂正态分布')&&printed.includes('曲线下的面积')&&printed.includes('参考代码'));
+    assertPdfText(pdf,['读懂正态分布','曲线下的面积','参考代码']);
     console.log('✓ Word 中的可编辑公式、图表和正文引用以及 PDF 全文');
     assert.equal(await snapshot(),text);
     assert.deepEqual(ctx.errors,[]);

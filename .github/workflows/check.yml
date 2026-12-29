@@ -36,7 +36,7 @@ jobs:
         run: npm run verify 2>&1 | tee tests/results/ci/distribution.log
       - name: Check macOS open and quit twice
         run: node tests/finder.cjs 2>&1 | tee tests/results/ci/finder.log
-      - name: Collect logs and screenshots on failure
+      - name: Collect logs, screenshots and test PDFs on failure
         if: failure()
         uses: actions/upload-artifact@v6
         with:
@@ -44,6 +44,8 @@ jobs:
           path: |
             tests/results/ci/*.log
             tests/results/*.png
+            tests/results/output.pdf
+            tests/results/B-示例.pdf
             dist/*/builder-debug.yml
           if-no-files-found: warn
           retention-days: 7

@@ -3,6 +3,7 @@ const path=require('node:path');
 const {execFileSync}=require('node:child_process');
 const assert=require('node:assert/strict');
 const {launch,setup,results}=require('./harness.cjs');
+const {assertPdfText}=require('./pdf-text.cjs');
 
 const sample=[
   '# 研究笔记','', '[TOC]', '', '## 数据示例','',
@@ -187,6 +188,7 @@ async function suite() {
       await action('export',type);
       await until(()=>fs.existsSync(out),16000);
       const data=fs.readFileSync(out);
+      fs.copyFileSync(out,path.join(results,'output.'+type));
       assert(data.length>60,type);
       if (type==='html') {
         const html=data.toString();
@@ -196,8 +198,7 @@ async function suite() {
       }
       if (type==='pdf') {
         assert.equal(data.subarray(0,5).toString(),'%PDF-');
-        const text=execFileSync('pdftotext',[out,'-'],{encoding:'utf8'});
-        assert(text.includes('研究笔记') && text.includes('数据示例'));
+        assertPdfText(out,['研究笔记','数据示例','这是另一个同名章节']);
       }
       if (type==='docx') {
         const xml=execFileSync('unzip',['-p',out,'word/document.xml'],{encoding:'utf8'});
@@ -206,7 +207,6 @@ async function suite() {
       if (type==='png') assert.equal(data.subarray(1,4).toString(),'PNG');
       if (type==='txt') assert(data.toString().includes('研究笔记'));
       if (['odt','epub'].includes(type)) execFileSync('unzip',['-tq',out]);
-      fs.copyFileSync(out,path.join(results,'output.'+type));
       check('导出并读取 '+type.toUpperCase());
     }
     const newEvent=app.waitForEvent('window');
