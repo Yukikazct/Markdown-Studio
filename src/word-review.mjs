@@ -159,7 +159,7 @@ export function assessWord(file,name,reference={}) {
       else if (!skipped) matched.push(properties[key]);
       if (skipped) unknown.push(properties[key]+'（'+skipped+' 段）');
     }
-    if (matched.length) ok(role+'.ok',label+'样式匹配',matched.join('、'));
+    if (matched.length) ok(role+'.ok',label+'中符合要求的项目',matched.join('、'));
     if (unknown.length) todo(role+'.unknown',label+'部分格式无法确认',unknown.join('、')+'。可能继承自未声明的默认样式。');
   }
   const priority={warning:0,manual:1,ok:2};

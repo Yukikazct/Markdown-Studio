@@ -54,6 +54,34 @@ export function pageMetrics(format) {
   const [top,right,bottom,left]=format.margins;
   return {width,height,top,right,bottom,left,contentWidth:width-right-left,contentHeight:height-bottom-top};
 }
+// Estimate only small, ordinary paragraphs. Constraining every paragraph can
+// leave large holes on a small page or force an oversized block to overflow.
+export function keepShortParagraphs(root,format) {
+  const {contentWidth,contentHeight}=pageMetrics(format),s=format.body;
+  const chars=Math.max(1,Math.floor(contentWidth*72/25.4/s.size));
+  const lineHeight=s.exact||s.size*s.leading*1.15;
+  const budget=contentHeight*72/25.4*.25;
+  const short=new Map();
+  for (const el of root.children) {
+    if (el.tagName!=='P') continue;
+    el.classList.remove('doc-keep','doc-follow');
+    if (el.matches('.doc-image,.doc-meta,.doc-caption,.doc-bib') || el.querySelector('br,img,svg,.tex')) continue;
+    const lines=Math.ceil((el.textContent.length+s.indent)/chars);
+    const height=lines*lineHeight+s.before+s.after;
+    if (lines>4 || height>budget) continue;
+    el.classList.add('doc-keep');
+    short.set(el,height);
+  }
+  // Keep a two-paragraph section together when its text takes at most a
+  // quarter of a page. Never chain these across headings or longer sections.
+  const heading='h1,h2,h3,h4,h5,h6';
+  for (const [el,height] of short) {
+    const next=el.nextElementSibling;
+    if (!short.has(next) || !el.previousElementSibling?.matches(heading)) continue;
+    if (next.nextElementSibling && !next.nextElementSibling.matches(heading)) continue;
+    if (height+short.get(next)<=budget) el.classList.add('doc-follow');
+  }
+}
 export function styleSummary(style) {
   return [style.font,sizeLabel(style.size),style.bold?'加粗':'',style.exact?'固定 '+style.exact+' 磅':+style.leading.toFixed(2)+' 倍行距',
     style.indent?'首行 '+ +style.indent.toFixed(1)+' 字':''].filter(Boolean).join('，');
@@ -87,6 +115,7 @@ export function publicationCss(input,print=false) {
     rules(' pre','white-space:pre-wrap;overflow-wrap:anywhere;color:#222;font-size:10pt;line-height:1.4')+
     rules(' :is(img,.diagram svg)','max-width:100%;max-height:'+Math.floor(pageMetrics(f).contentHeight*.85)+'mm;object-fit:contain')+
     rules(' :is(p,li)','orphans:2;widows:2')+rules(' .lang-label','display:none')+
+    rules(' .doc-keep','break-inside:avoid')+rules(' .doc-follow','break-after:avoid')+
     rules(' .footnote-backref','display:none')+rules(' .footnotes','font-size:9pt;line-height:1.5;')+
     rules(' :is(.doc-refs,.doc-bib)','text-indent:0')+
     rules(' .doc-bib','font-size:10.5pt;line-height:1.5;text-align:left;margin:3pt 0;')+

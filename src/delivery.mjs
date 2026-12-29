@@ -1,7 +1,7 @@
 import {analyze,escapeHtml as esc} from './model.mjs';
 import {renderMarkdown,enhance,localImagePrefix} from './render.mjs';
 import {review,deliveryText} from './review.mjs';
-import {classify,publicationCss,defaultPublication,suggestedBase} from './publication.mjs';
+import {classify,keepShortParagraphs,publicationCss,defaultPublication,suggestedBase} from './publication.mjs';
 import {makeWord,base64,mathObject} from './word.mjs';
 import {inlineImage,styleText} from './output.mjs';
 import {notice,request} from './ui.mjs';
@@ -80,6 +80,7 @@ function printDocument(root,format,name) {
 }
 export async function deliver(doc,prepared,format,type,name) {
   const {root}=prepared;
+  keepShortParagraphs(root,format);
   const data={id:doc.id,type,paper:format.paper,name,printLayout:true};
   let result;
   if (type==='docx'||type==='zip') {

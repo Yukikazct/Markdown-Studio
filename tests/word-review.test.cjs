@@ -17,6 +17,7 @@ test('Word checks compare only specified properties and never invent missing evi
   assert.match(rows.find(r=>r.key==='body.unknown').detail,/字号/);
   assert.equal(rows.find(r=>r.key==='margin').status,'ok');
   assert.equal(rows.find(r=>r.key==='body.ok').detail,'行距');
+  assert.doesNotMatch(rows.find(r=>r.key==='body.ok').title,/样式匹配/);
   assert(!rows.some(r=>/段前|加粗|缩进/.test(r.detail)));
 });
 test('a read-only report does not include excerpts, personal fields or paths',()=>{

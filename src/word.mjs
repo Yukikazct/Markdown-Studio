@@ -249,7 +249,8 @@ class DocumentWriter {
         [...el.children].some(c=>c.matches('h1,h2,h3,h4,h5,h6,p,pre,ul,ol,blockquote,div,table,dt,dd')))
       return this.blocks(el,style);
     if (el.matches('img,.tex')) return para(await this.inline(el),'Center');
-    return para(await this.inlines(el),style,style==='Quote'?'<w:ind w:left="400" w:right="300"/>':'');
+    const keep=(el.matches('.doc-follow')?'<w:keepNext/>':'')+(el.matches('.doc-keep')?'<w:keepLines/>':'');
+    return para(await this.inlines(el),style,keep+(style==='Quote'?'<w:ind w:left="400" w:right="300"/>':''));
   }
   async blocks(container,style) {
     let xml='';
