@@ -63,9 +63,13 @@ document.addEventListener('keydown',e=>{
   }
 },true);
 
+let closingDialog;
 export function dialog(title,content,options={}) {
   const modal=$('modal'),form=$('form'),body=$('dialogBody');
   if (modal.open) return Promise.resolve(null);
+  // HTMLDialogElement.close() clears "open" immediately, but its close event
+  // runs later. Reopening before cleanup would erase the new dialog's body.
+  if (closingDialog) return closingDialog.then(()=>dialog(title,content,options));
   closePop();
   $('dialogTitle').textContent=title;
   $('dialogFoot').hidden=!!options.noActions;
@@ -76,6 +80,8 @@ export function dialog(title,content,options={}) {
   fillIcons(body);
   modal.returnValue='';
   modal.showModal();
+  let release;
+  closingDialog=new Promise(resolve=>{release=resolve;});
   const input=body.querySelector('input:not([type=checkbox]),select,button');
   input?.focus(); if (input?.type==='text') input.select();
   return new Promise(resolve=>{
@@ -94,8 +100,10 @@ export function dialog(title,content,options={}) {
       form.removeEventListener('submit',submit);form.removeEventListener('keydown',enter);
       const result=modal.returnValue==='ok'?Object.fromEntries(new FormData(form)):null;
       if (options.style) modal.classList.remove(options.style);
-      options.cleanup?.();
-      body.replaceChildren();resolve(result);
+      try {options.cleanup?.();}
+      finally {
+        body.replaceChildren();closingDialog=null;release();resolve(result);
+      }
     },{once:true});
     options.init?.(body,modal);
   });

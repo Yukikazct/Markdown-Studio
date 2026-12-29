@@ -233,14 +233,14 @@ async function wordCheck(t,tmp) {
   assert.equal(await home.locator('.word-result.warning').count(),0);
   await home.locator('.clear-reference').click();
   assert.match(await home.locator('.word-status').textContent(),/基础检查/);
-  await home.keyboard.press('Escape');
-  await home.waitForSelector('#modal',{state:'hidden'});
   assert.equal(await t.snapshot(home),'');
   assert.deepEqual(fs.readFileSync(file),bytes);
   const distinct=Buffer.from(zipSync({'word/document.xml':strToU8(
     '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>待完成 【填写：来源】</w:t>'+
     '<w:commentReference w:id="0"/></w:r><w:ins><w:r><w:t>修订</w:t></w:r></w:ins></w:p></w:body></w:document>')}));
   await home.evaluate(buffer=>{
+    // The next drop can arrive before the browser has delivered "close".
+    document.querySelector('#modal').close();
     const data=new DataTransfer();
     data.items.add(new File([Uint8Array.from(atob(buffer),c=>c.charCodeAt(0))],'练习.docx'));
     document.body.dispatchEvent(new DragEvent('drop',{dataTransfer:data,bubbles:true,cancelable:true}));
