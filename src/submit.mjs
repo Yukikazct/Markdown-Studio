@@ -17,7 +17,7 @@ const screen='<div class="submit-grid">'+
     '<button type="button" class="review-tab" aria-pressed="false">提交检查<span></span></button></div>'+
     '<div class="format-panel"></div><div class="rules-panel" hidden></div><div class="review-panel" hidden>'+
     '<div class="word-count"></div><div class="rule-summary"></div><button type="button" class="edit-rules">设置老师要求</button>'+
-    '<small>按汉字和英文单词估算，排除标题、代码、公式和参考文献等。统计口径可能与 Word 不同。</small>'+
+    '<small>按汉字和英文单词估算，排除标题、表格、题注、代码、公式和参考文献等。统计口径可能与 Word 不同。</small>'+
     '<div class="check-heading" role="status"></div><div class="check-list"></div>'+
     '<small>点击问题回到原文。仅检查格式和引用编号，不核实资料真实性或课程合规性。</small></div></div>'+
   '<div class="preview-area"><div class="preview-toolbar"><strong>版式预览</strong><span class="layout-note"></span>'+

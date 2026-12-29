@@ -68,7 +68,7 @@ export function mathObject(el) {
 class DocumentWriter {
   constructor(root,format) {
     this.root=root;this.format=format;this.metrics=pageMetrics(format);
-    this.files={};this.links=[];this.lists=[];this.parts=[];this.anchors=new Map();this.notes=new Map();
+    this.files={};this.links=[];this.noteLinks=[];this.lists=[];this.parts=[];this.anchors=new Map();this.notes=new Map();
     this.images=0;this.imageSize=0;this.equations=0;this.warnings=new Set();
     this.width=twips(this.metrics.contentWidth);
     for (const b of root.querySelectorAll('h1[id],h2[id],h3[id],h4[id],h5[id],h6[id],.math-block[id]')) {
@@ -81,7 +81,7 @@ class DocumentWriter {
     if (!a || a.target!==el) return content;
     return '<w:bookmarkStart w:id="'+a.n+'" w:name="'+a.name+'"/>'+content+'<w:bookmarkEnd w:id="'+a.n+'"/>';
   }
-  async image(src,alt='',fraction=1,math=false) {
+  async image(src,alt='',fraction=1,math=false,note=false) {
     if (!/^data:image\//i.test(src)) {
       this.warnings.add('未能嵌入的图片已保留说明文字');
       return run(alt||'【图片未加载】');
@@ -101,7 +101,7 @@ class DocumentWriter {
     const n=++this.images,ext=/^data:image\/jpeg/i.test(src)?'jpg':'png',path='media/image'+n+'.'+ext;
     this.files['word/'+path]=[bytes,{level:0}];
     const id='img'+n;
-    this.links.push(relation(id,'image',path));
+    (note?this.noteLinks:this.links).push(relation(id,'image',path));
     return drawing(id,n,alt,w*scale,h*scale);
   }
   async inline(n,o={}) {
@@ -115,17 +115,17 @@ class DocumentWriter {
       const svg=n.querySelector('svg');
       if (svg) {
         this.warnings.add('少量复杂公式已作为图片保留');
-        return this.image(await embedGraph(svg),n.dataset.tex,o.fraction||1,!n.classList.contains('tex-block'));
+        return this.image(await embedGraph(svg),n.dataset.tex,o.fraction||1,!n.classList.contains('tex-block'),o.note);
       }
       this.warnings.add('未识别的公式已保留原文');
       return run(n.dataset.tex||n.textContent);
     }
-    if (tag==='img') return this.image(n.src,n.alt,o.fraction||1);
+    if (tag==='img') return this.image(n.src,n.alt,o.fraction||1,false,o.note);
     if (tag==='br') return '<w:r><w:br/></w:r>';
     if (tag==='input') return run(n.checked?'☑ ':'☐ ');
     if (tag==='a') {
       const href=n.getAttribute('href')||'';
-      if (this.notes.has(href)) {
+      if (this.notes.has(href) && !o.note) {
         const note=this.notes.get(href);
         return '<w:r><w:rPr><w:vertAlign w:val="superscript"/></w:rPr><w:footnoteReference w:id="'+note.n+'"/></w:r>';
       }
@@ -134,9 +134,9 @@ class DocumentWriter {
         let key=href.slice(1);try {key=decodeURIComponent(key);} catch {}
         const a=this.anchors.get(key);
         if (a) target='w:anchor="'+a.name+'"';
-      } else if (urlValue(href) && !o.note) {
-        const id='link'+this.links.length;
-        this.links.push(relation(id,'hyperlink',urlValue(href),true));target='r:id="'+id+'"';
+      } else if (urlValue(href)) {
+        const links=o.note?this.noteLinks:this.links,id='link'+links.length;
+        links.push(relation(id,'hyperlink',urlValue(href),true));target='r:id="'+id+'"';
       }
       const body=await this.inlines(n,{...o,link:!!target});
       return target?'<w:hyperlink '+target+'>'+body+'</w:hyperlink>':body;
@@ -279,6 +279,7 @@ class DocumentWriter {
     if (this.format.pageNumbers) this.add('footer',footer());
     if (this.lists.length) this.add('numbering',numbering(this.lists));
     if (this.notes.size) this.add('footnotes',await this.notesXml());
+    if (this.noteLinks.length) this.files['word/_rels/footnotes.xml.rels']=relationships(this.noteLinks);
     this.files['_rels/.rels']=relationships([relation('root','officeDocument','word/document.xml')]);
     this.files['word/_rels/document.xml.rels']=relationships(this.links);
     this.files['[Content_Types].xml']=part('<Types xmlns="'+nsPackage+'/content-types">'+

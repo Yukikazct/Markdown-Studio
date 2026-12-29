@@ -1,11 +1,10 @@
 import {analyze,slugBase,cellsWithBounds,tableText} from './model.mjs';
 import {presentSections} from './course-rules.mjs';
+import {placeholder,residue,proseStats} from './prose-stats.mjs';
 
 const omit=new Set(['FrontMatter','InlineCode','FencedCode','CodeBlock','HTMLBlock','HTMLTag','Comment','CommentBlock','LinkReference','URL','ContentsBlock']);
 const section=/^(?:[一二三四五六七八九十0-9]+[、.．]\s*)?(?:参考文献|参考资料|引用文献|文献目录|References|Bibliography)\s*[:：]?$/i;
 const labelRef=/\\(?:ref|eqref)\{([^}\n]{1,100})\}/g;
-const placeholder=/【填写：([^\n】]{1,300})】|\b(?:TODO|FIXME|TBD)\b|\{\{[^{}\n]{1,50}\}\}/gi;
-const residue=/\uE200[^\uE201\n]{1,512}\uE201|:contentReference\[oaicite:[^\n]{0,120}?\}\s*|【\d+†[^】\n]{1,120}】|\[citation:\s*\d+\]|\bturn\d+(?:search|file|view|news)\d+\b/gi;
 // markdown-it drops extra body cells. Widen only the header of a temporary
 // copy, retaining the original line numbers and source for diagnostics.
 export function deliveryText(text,model=analyze(text)) {
@@ -150,10 +149,10 @@ export function review(text,model=analyze(text)) {
     add('missingSource','请核对引文 ['+n+']，未找到对应编号',m.index,m.index+m[0].length);
   if (cited.size) for (const [n,pos] of bibliography) if (!cited.has(n))
     add('unusedSource','未在正文识别到对 ['+n+'] 的引用',pos,pos+String(n).length+2);
-  const prose=mask([...hidden,...math,...headings,...(sources?[[sources.from,sources.end+1]]:[])])
-    .replace(placeholder,' ').replace(residue,' ').replace(/https?:\/\/\S+/g,' ');
-  const han=prose.match(/\p{Script=Han}/gu)?.length||0;
-  const words=prose.match(/[a-zA-Z]+(?:[’'-][a-zA-Z]+)*/g)?.length||0;
-  return {issues,add,locations,han,words,total:han+words,math:math.length,sources:bibliography.size,sections:presentSections(model.headings,visible),
-    tables:model.blocks.filter(b=>b.name==='Table'||b.name==='SimpleTable').length};
+  const tables=model.blocks.filter(b=>b.name==='Table'||b.name==='SimpleTable');
+  const prose=mask([...hidden,...math,...headings,...tables.map(t=>[t.from,t.to]),...(sources?[[sources.from,sources.end+1]]:[])])
+    .replace(/^\*\*(?:课程|班级|姓名|学号|日期)\*\*　[^\n]*$/gm,' ')
+    .replace(/^[图表]\s*[\d一二三四五六七八九十]+[.．\-\s][^\n]*$/gm,' ');
+  return {issues,add,locations,...proseStats(prose),math:math.length,sources:bibliography.size,
+    sections:presentSections(model.headings,visible),tables:tables.length};
 }

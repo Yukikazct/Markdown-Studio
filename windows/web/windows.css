@@ -51,6 +51,73 @@ dialog footer {background:var(--sidebar);border-top:1px solid var(--line)}
   .tree-row.active {outline:1px solid Highlight}
 }
 
+/* Local, read-only review of an existing Word file */
+#modal.word-check {width:min(956px,94vw);max-width:96vw;max-height:94vh;overflow:hidden}
+.word-check #form {display:flex;flex-direction:column;height:min(705px,91vh)}
+.word-check header {padding:13px 19px 11px;flex:none}
+.word-check #dialogBody {display:flex;flex-direction:column;flex:1;min-height:0;max-height:none;overflow:hidden;padding:0}
+.word-check-grid {display:grid;grid-template-columns:330px minmax(0,1fr);min-height:0;flex:1;border-block:1px solid var(--hairline)}
+.word-check h3,.word-check h4 {margin:0;font-size:14px;line-height:1.5;font-weight:600;color:var(--ink)}
+.check-sources,.word-results {overflow:auto;min-height:0;overscroll-behavior:contain}
+.check-sources {padding:15px 19px;border-right:1px solid var(--hairline)}
+.pick-word {border:1px dashed var(--key);background:var(--tint);align-items:center;justify-content:flex-start;text-align:left;width:100%;padding:15px 12px;height:auto;margin:9px 0;gap:11px;border-radius:7px}
+.pick-word svg {color:var(--key);flex:none}
+.pick-word span {min-width:0}
+.pick-word strong {display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px;font-weight:600}
+#dialogBody .pick-word small {margin:4px 0 0;white-space:normal;line-height:1.5}
+.check-ref-heading,.check-bottom {display:flex;align-items:center;gap:12px;justify-content:space-between}
+.check-ref-heading {border-top:1px solid var(--hairline);margin:17px 0 11px;padding-top:16px}
+.clear-reference,.check-example {font-size:12px;color:var(--key)}
+.ref-tabs {display:flex;gap:6px;margin-bottom:11px}
+.ref-tabs button {height:32px;flex:1;font-size:13px;background:var(--sidebar)}
+.ref-tabs [aria-pressed=true] {color:var(--key);background:var(--tint);font-weight:600}
+.check-presets .choose-reference {width:100%;height:32px;color:var(--key)}
+#dialogBody .check-presets label {display:flex;flex-direction:column;align-items:stretch;gap:6px;color:var(--muted);padding:0 0 10px}
+#dialogBody .check-presets select {width:100%;height:32px;flex:none;font-size:13px}
+.reference-info {margin-top:16px;padding:10px 12px;line-height:1.7;font-size:12px;overflow-wrap:anywhere;background:var(--sidebar);border-radius:6px}
+.reference-info div {margin-top:4px;color:var(--muted)}
+.reference-info b {font-weight:500;color:var(--ink)}
+.word-findings {display:flex;flex-direction:column;background:var(--sidebar);min-height:0}
+.word-status {padding:16px 20px 7px;line-height:1.75;color:var(--muted);font-size:13px}
+.word-status:empty {display:none}
+.word-status h3 {font-size:17px;margin:0 0 4px}
+.word-results {flex:1;padding:1px 20px 14px;outline-offset:-2px}
+.empty-inspection {max-width:340px;display:flex;margin:auto;height:100%;min-height:185px;flex-direction:column;align-items:center;justify-content:center;gap:10px;line-height:1.8;color:var(--muted);text-align:center;font-size:13px}
+.empty-inspection svg {color:var(--key)}
+.empty-inspection strong {color:var(--ink);font-size:17px}
+.word-results h4 {font-size:13px;margin:11px 0 8px}
+.word-result {display:flex;align-items:flex-start;gap:10px;padding:10px 12px;margin-bottom:6px;border:1px solid var(--hairline);border-radius:6px;background:var(--paper);line-height:1.6;font-size:13px;color:var(--muted)}
+.word-result>div {flex:1;min-width:0;overflow-wrap:anywhere}
+.word-result>svg {flex:none;margin-top:2px;color:var(--key)}
+.word-result.warning>svg {color:#bf5a06}
+.word-result.ok>svg {color:#0b8160}
+.dark .word-result.warning>svg {color:#ffbc75}
+.dark .word-result.ok>svg {color:#77d9ab}
+.word-result strong {font-weight:600;color:var(--ink)}
+.word-result details {margin:4px 0 0;font-size:12px}
+.word-result summary {color:var(--key);cursor:pointer}
+.word-result button {display:flex;gap:9px;width:100%;align-items:flex-start;text-align:left;white-space:normal;height:auto;padding:6px;line-height:1.6}
+.word-result button span {flex:none;font-size:12px;color:var(--muted)}
+.word-result button svg {flex:none;margin-left:auto}
+.word-result button:hover {background:var(--tint)}
+.check-note {font-size:12px;line-height:1.65;color:var(--muted);margin:0 20px;padding:11px 0;border-top:1px solid var(--hairline)}
+.check-bottom {padding:12px 18px}
+.check-bottom button {flex:none;height:32px}
+.word-message {font-size:13px;color:var(--key);overflow-wrap:anywhere;max-height:54px;overflow:auto}
+.word-message.bad {color:#ad4105}
+.dark .word-message.bad {color:#ffbe81}
+@media(max-width:780px){
+  .word-check-grid {grid-template-columns:276px minmax(0,1fr)}
+  .word-results,.word-status,.check-sources {padding-inline:13px}
+  .check-note {margin-inline:13px}
+}
+@media(max-width:570px){
+  .word-check-grid {display:flex;flex-direction:column;overflow:auto}
+  .check-sources {min-height:auto;flex:none;overflow:visible}
+  .word-findings {min-height:500px}
+  .pick-word {max-width:calc(94vw - 40px)}
+}
+
 /* Delivery and format preview */
 #modal.submission {width:min(1100px,96vw);max-width:96vw;max-height:96vh;overflow:hidden}
 .submission #form {display:flex;flex-direction:column;height:min(814px,94vh)}
@@ -167,6 +234,11 @@ dialog footer {background:var(--sidebar);border-top:1px solid var(--line)}
 .start-heading h1 {margin:0;font-size:32px;font-weight:650;letter-spacing:-1.2px;color:var(--ink);line-height:1.2}
 .start-heading p {color:var(--muted);font-size:13px;margin:9px 0 0}
 .start-actions {gap:10px}
+@media(max-width:995px) {
+  .start-heading {align-items:flex-start;flex-direction:column;gap:16px}
+  .start-actions {flex-wrap:wrap}
+}
+body.drop-active::after {content:"松开即可打开文稿、插入图片或检查 Word 文档"}
 .start-actions kbd {font:12px var(--interface);opacity:.84}
 .start-actions button,.resume-draft {height:37px;border:1px solid var(--hairline);background:var(--paper);border-radius:6px;font-size:13px;font-weight:500;padding:0 15px;gap:9px}
 .start-actions button:hover {background:var(--hover)}

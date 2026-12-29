@@ -18,6 +18,7 @@ const std::map<std::string,Group>& menus() {
             {L"新建文稿","new","Ctrl+N",nullptr,true},{L"新建标签页","newTab","Ctrl+T",nullptr,true},
             {L"开始与作业模板","home","Ctrl+Alt+N"},{L"从作业模板新建",">templates","",nullptr,true},
             {L"粘贴 AI 回答或 Markdown…","importText","Ctrl+Alt+V"},
+            {L"检查现有 Word 作业…","checkWord","Ctrl+Alt+W"},
             {L"新建窗口","newWindow","Ctrl+Shift+N",nullptr,true},{L"新建原生编辑窗口","nativeWindow"},
             {L"重新打开已关闭的文件","reopen","Ctrl+Shift+T",nullptr,true},{},
             {L"打开…","open","Ctrl+O",nullptr,true},{L"打开文件夹…","folder","Ctrl+Alt+Shift+O"},

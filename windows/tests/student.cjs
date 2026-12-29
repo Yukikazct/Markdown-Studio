@@ -188,9 +188,145 @@ async function course(t,tmp) {
   await t.windowShot('course-dark',second);
   assert.equal(await t.snapshot(),sample);
 }
+async function wordCheck(t,tmp) {
+  const p=t.page;
+  await t.action('export','docx');
+  const file=output(tmp,'docx');
+  await until(()=>fs.existsSync(file),'checkable Word export');
+  const bytes=fs.readFileSync(file);
+  await t.request('home');
+  await until(()=>t.pages().length===2,'open landing page');
+  const home=t.pages().at(-1);
+  await home.locator('#startPage [data-action=checkWord]').click();
+  const upload=(el,buffer,name='作业.docx')=>home.locator(el).setInputFiles({name,mimeType:'application/octet-stream',buffer});
+  const message=text=>home.waitForFunction(s=>document.querySelector('.word-message')?.textContent.includes(s),text);
+  await upload('.word-file',Buffer.from('bad'));
+  await message('文稿无法读取');
+  await upload('.word-file',Buffer.from(zipSync({'word/document.xml':strToU8('<!DOCTYPE w:document><document/>')})));
+  await message('自定义实体');
+  await upload('.word-file',schoolSample());
+  await home.waitForSelector('[data-check=embedded]');
+  await home.locator('.word-file').setInputFiles(file);
+  await message('原文件未修改');
+  await home.waitForFunction(()=>document.querySelector('.word-status').textContent.includes('4 个 Word 公式'));
+  const estimated=require('../../src/review.mjs').review(sample).total;
+  assert.equal(estimated,255);
+  assert((await home.locator('.word-status').textContent()).includes(estimated+' 正文字数'));
+  assert.equal(await home.locator('[data-check=embedded]').count(),0);
+  assert.equal(await home.locator('.word-result.warning').count(),0);
+  await home.locator('.rule-text').fill('题目二号黑体居中。正文楷体小四，首行缩进 2 字符，固定行距 22 磅。A4，上下各 2.54 cm，左右各 3 cm。至少 1500 字，至少 3 篇参考文献。按学号_姓名_题目命名。');
+  await home.locator('.compare-word').click();
+  for (const id of ['body.line','body.font','words','sources','name','margin','paper','body.ok','title.ok'])
+    assert.equal(await home.locator('[data-check="'+id+'"]').count(),1,id);
+  assert.match(await home.locator('[data-check="body.font"]').innerText(),/宋体/);
+  await home.locator('[data-check="body.font"] summary').click();
+  assert.match(await home.locator('[data-check="body.font"] details button').first().innerText(),/一次观察/);
+  await home.locator('[data-check="body.font"] summary').click();
+  await t.windowShot('word-review',home);
+  await home.locator('.use-preset').click();
+  await upload('.reference-file',schoolSample(),'老师排版.docx');
+  await message('已读取对照样稿');
+  assert.equal(await home.locator('[data-check="body.font"]').count(),1);
+  assert.doesNotMatch(await home.locator('#modal').innerText(),/PrivateHeading|PrivateSampleName|隐私样稿/);
+  await upload('.reference-file',bytes,'本课程标准.docx');
+  await home.waitForFunction(()=>document.querySelector('.reference-info').textContent.includes('本课程标准'));
+  assert.equal(await home.locator('.word-result.warning').count(),0);
+  await home.locator('.clear-reference').click();
+  assert.match(await home.locator('.word-status').textContent(),/基础检查/);
+  await home.keyboard.press('Escape');
+  await home.waitForSelector('#modal',{state:'hidden'});
+  assert.equal(await t.snapshot(home),'');
+  assert.deepEqual(fs.readFileSync(file),bytes);
+  const distinct=Buffer.from(zipSync({'word/document.xml':strToU8(
+    '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>待完成 【填写：来源】</w:t>'+
+    '<w:commentReference w:id="0"/></w:r><w:ins><w:r><w:t>修订</w:t></w:r></w:ins></w:p></w:body></w:document>')}));
+  await home.evaluate(buffer=>{
+    const data=new DataTransfer();
+    data.items.add(new File([Uint8Array.from(atob(buffer),c=>c.charCodeAt(0))],'练习.docx'));
+    document.body.dispatchEvent(new DragEvent('drop',{dataTransfer:data,bubbles:true,cancelable:true}));
+  },distinct.toString('base64'));
+  await home.waitForSelector('[data-check=placeholder]');
+  for (const id of ['changes','comments']) assert.equal(await home.locator('[data-check='+id+']').count(),1);
+  assert.equal(await t.snapshot(home),'');
+  assert.equal((await t.request('recent',null,home)).filter(s=>s.endsWith('.docx')).length,0);
+  await home.keyboard.press('Escape');
+  assert.equal(await t.snapshot(p),sample);
+}
+const advanced=String.raw`# 数学与文献排版练习
+
+## 一、线性代数
+
+对角矩阵的特征值就是各对角元。以这个三阶矩阵为例，第一列和第三列的非零元素分别为 2 和 5。
+
+$$
+A=\begin{pmatrix}2&0&0\\0&3&0\\0&0&5\end{pmatrix}\label{eq:A}
+$$
+
+式 \eqref{eq:A} 的行列式为 $2\times3\times5=30$。一个变换示例如下。
+
+$$
+A\begin{bmatrix}1\\2\\3\end{bmatrix}=\begin{bmatrix}2\\6\\15\end{bmatrix}
+$$
+
+## 二、积分与极限
+
+先求定积分，再将结果与等距分割的右端点和比较。[^sample]
+
+$$
+\int_{0}^{1} x^2\,\mathrm{d}x=\frac{1}{3},\qquad
+\lim_{n\to\infty}\frac{1}{n^3}\sum_{k=1}^{n}k^2=\frac{1}{3}
+$$
+
+$$
+f(x)=\begin{cases}x^2&x\ge0\\-x&x<0\end{cases}
+$$
+
+补充记号有 $\sqrt[3]{8}=2$、$\vec{a}$、$\hat{x}$、$\binom{5}{2}=10$ 和 $\alpha_{i}^{2}$。
+
+## 三、提交前自检
+
+1. 确认矩阵为三行三列。
+2. 在 Word 中双击公式，确认可以继续编辑。
+   - 注意上下标位置。
+   - 检查脚注与正文之间的对应关系。
+
+这是一个用来核对[文内链接](#一线性代数)和[外部链接](https://example.org/?a=1&b=2)的排版示例。
+
+[^sample]: 这里的练习只用于检查排版，不代表分数或测验答案。[示例链接](https://example.org/note)
+`;
+async function checkAdvanced(t,tmp) {
+  const p=t.page;
+  await openReview(t);
+  const warnings=await p.locator('.check-list button').allTextContents();
+  assert.deepEqual(warnings,[]);
+  await p.locator('.submit-type').selectOption('zip');
+  await p.locator('.submit-file').click();
+  await status(p,'已导出');
+  const files=unzipSync(fs.readFileSync(output(tmp,'zip')));
+  const [word,pdf]=['docx','pdf'].map(type=>files['导出 测试.'+type]);
+  const parts=unzipSync(word),doc=readPart(parts,'document');
+  for (const tag of ['m:m','m:rad','m:nary','m:acc','m:limLow','m:sSubSup','w:bookmarkStart','w:hyperlink','w:numPr','w:footnoteReference'])
+    assert(doc.includes('<'+tag),tag);
+  assert.equal((doc.match(/<m:oMath>/g)||[]).length,10);
+  assert.match(doc,/<m:begChr m:val="\{"\/><m:endChr m:val=""\/>/);
+  assert.doesNotMatch(doc,/<m:e><\/m:e><\/m:nary>/);
+  assert.match(readPart(parts,'footnotes'),/检查排版/);
+  assert.match(strFromU8(parts['word/_rels/footnotes.xml.rels']),/https:\/\/example.org\/note/);
+  assert.match(readPart(parts,'numbering'),/bullet/);
+  assert.match(strFromU8(parts['word/_rels/document.xml.rels']),/https:\/\/example.org\/\?a=1&amp;b=2/);
+  fs.writeFileSync(path.join(results,'advanced.docx'),word);
+  fs.writeFileSync(path.join(results,'advanced.pdf'),pdf);
+  await p.keyboard.press('Escape');
+}
 function cases(suite,host) {
   return {
     handin:()=>suite('Paste to submission • Word sample, reusable format, DOCX + PDF, math clipboard',host,()=>[],handin),
+    wordcheck:()=>suite('Word input • read-only checks, styles, notice, drag and drop, revisions, privacy',host,
+      tmp=>[path.join(tmp.files,'统计练习与排版演示.md')],wordCheck),
+    advanced:()=>suite('Advanced export • editable matrices and integrals, links, lists and footnotes',host,tmp=>{
+      tmp.file=path.join(tmp.files,'数学排版.md');fs.writeFileSync(tmp.file,advanced);
+      return [tmp.file];
+    },checkAdvanced),
     course:()=>suite('Course notice • explicit recognition, review, private portable rules and filename completion',host,tmp=>{
       return [path.join(tmp.files,'统计练习与排版演示.md')];
     },course),

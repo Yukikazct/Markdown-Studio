@@ -33,8 +33,9 @@ export function startPage({doc,prefs,dispatch}) {
     document.body.insertBefore(home,$('layout'));
   }
   home.innerHTML='<div class="start-inner"><div class="start-heading"><div><h1>Markdown Studio</h1>'+
-    '<p>整理公式和表格，按课程要求导出 Word 或 PDF。</p></div>'+
+    '<p>按老师要求排版，也可直接检查已有的 Word 作业。</p></div>'+
     '<div class="start-actions">'+action('open','打开文件','FolderOpen')+action('new','空白文稿','Plus')+
+    action('checkWord','检查 Word','ClipboardCheck')+
     action('importText','粘贴 AI 回答','ClipboardCopy','<kbd>Ctrl+V</kbd>')+'</div></div>'+
     '<button class="resume-draft" data-action="recover" hidden>'+glyph('History')+'<span></span>'+glyph('ChevronRight')+'</button>'+
     '<section aria-labelledby="templateHeading"><div class="start-section"><h2 id="templateHeading">作业模板</h2></div>'+
@@ -72,7 +73,7 @@ export function startPage({doc,prefs,dispatch}) {
     if (!recent.length) {
       const empty=document.createElement('button');
       empty.className='start-empty';
-      empty.append(icon('FolderInput',26),prefs.rememberRecent?'拖入 Markdown 文件，或点击打开':'最近记录已关闭，点击打开文件');
+      empty.append(icon('FolderInput',26),prefs.rememberRecent?'拖入 Markdown 打开，或拖入 Word 检查':'最近记录已关闭，点击打开文件');
       empty.onclick=()=>dispatch('open');
       list.append(empty);
     }

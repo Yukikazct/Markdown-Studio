@@ -106,7 +106,7 @@ export const selectRow=(title,name,options,selected)=>'<label>'+esc(title)+'<sel
 export const checkRow=(title,name,checked)=>'<label>'+esc(title)+'<input name="'+name+'" type="checkbox"'+(checked?' checked':'')+'></label>';
 export function shortcuts() {
   const pairs=[
-    ...(native.campus?[['开始与作业模板','Ctrl+Alt+N'],['下一处模板提示','F4'],['粘贴 AI 回答','Ctrl+Alt+V'],['排版与提交','Ctrl+Alt+E']]:[]),
+    ...(native.campus?[['开始与作业模板','Ctrl+Alt+N'],['下一处模板提示','F4'],['粘贴 AI 回答','Ctrl+Alt+V'],['排版与提交','Ctrl+Alt+E'],['检查 Word 作业','Ctrl+Alt+W']]:[]),
     ['跳转到章节或行','⇧ ⌘ J'],['上一节 / 下一节','⌥ ⌘ ← / →'],['章节书签','⇧ ⌘ B'],['折叠当前章节 / 全部展开','⌥ ⌘ [ / ]'],
     ['显示或隐藏侧边栏','⇧ ⌘ L'],['源代码模式','⌘ /'],['阅读模式','⇧ ⌘ E'],['快速打开','⇧ ⌘ O'],['搜索文件夹','⇧ ⌘ F'],
     ['一级到六级标题','⌘ 1 – 6'],['正文','⌘ 0'],['粗体 / 斜体','⌘ B / ⌘ I'],['插入表格','⌥ ⌘ T'],['插入公式块','⌥ ⌘ B'],['插入代码块','⌥ ⌘ C'],['新建标签页','⌘ T'],

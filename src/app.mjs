@@ -23,6 +23,7 @@ import {startPage} from './start.mjs';
 import {importDialog,importClipboard} from './import-dialog.mjs';
 import {quickDelivery} from './delivery.mjs';
 import {submission,hasSubmission} from './submit.mjs';
+import {checkWord} from './check-word.mjs';
 import {DocumentPosition} from './position.mjs';
 import {Place,headingBefore,sectionFolding,revealAt,foldCurrent,unfoldAll} from './reading.mjs';
 
@@ -577,6 +578,7 @@ async function command(action,param) {
     if (active?.matches('input,textarea')) {document.execCommand(action);return;}
   }
   if ($('modal').open) return;
+  if (action==='checkWord' && native.campus) return checkWord(param||undefined);
   if (action==='importText' && native.campus) return importDialog(doc.id,param||undefined);
   if (refreshHome && !['open','new','newTab','reopen','folder','manual','example','about','recover','settings','shortcuts','theme','toggleDark'].includes(action)) {
     return notice('请先打开文稿，或按 Ctrl+N 新建空白文稿');
@@ -735,6 +737,18 @@ document.addEventListener('dragover',e=>{if(e.dataTransfer.types.includes('Files
 document.addEventListener('drop',e=>{
   dragCounter=0;document.body.classList.remove('drop-active');
   if (!e.dataTransfer.files.length) return;
+  if (native.campus) {
+    if ($('modal').open) {
+      e.preventDefault();
+      if (!e.target.closest?.('.pick-word')) e.stopPropagation();
+      return;
+    }
+    if (e.dataTransfer.files.length===1 && /\.(docx?|docm)$/i.test(e.dataTransfer.files[0].name)) {
+      e.preventDefault();e.stopPropagation();
+      dispatch('checkWord',e.dataTransfer.files[0]);
+      return;
+    }
+  }
   e.preventDefault();e.stopPropagation();
   const paths=native.dropPaths([...e.dataTransfer.files]);
   const id=doc.id;

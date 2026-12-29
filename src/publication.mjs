@@ -87,6 +87,7 @@ export function publicationCss(input,print=false) {
     rules(' pre','white-space:pre-wrap;overflow-wrap:anywhere;color:#222;font-size:10pt;line-height:1.4')+
     rules(' :is(img,.diagram svg)','max-width:100%;max-height:'+Math.floor(pageMetrics(f).contentHeight*.85)+'mm;object-fit:contain')+
     rules(' :is(p,li)','orphans:2;widows:2')+rules(' .lang-label','display:none')+
+    rules(' .footnote-backref','display:none')+rules(' .footnotes','font-size:9pt;line-height:1.5;')+
     rules(' :is(.doc-refs,.doc-bib)','text-indent:0')+
     rules(' .doc-bib','font-size:10.5pt;line-height:1.5;text-align:left;margin:3pt 0;')+
     rules(' .tex-block','max-width:100%;overflow:visible')+
