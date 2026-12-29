@@ -169,6 +169,7 @@ export function sanitize(raw) {
     else {
       const label=document.createElement('span');
       label.className='image-note';
+      if (img.dataset.line) label.dataset.line=img.dataset.line;
       label.textContent='图像 · '+(img.alt||'未载入');
       label.title='可以在偏好设置中启用远程图像';
       img.replaceWith(label);
@@ -266,11 +267,11 @@ function graphCopy(markup,id) {
   }
   return template.content;
 }
-async function drawGraph(node,valid) {
+async function drawGraph(node,valid,light=false) {
   const pre=node.querySelector('pre');
   if (node.dataset.rendered || !pre) return;
   node.dataset.rendered='1';
-  const graph=pre.textContent,theme=settings.dark?'dark':'neutral',key=theme+'\n'+graph;
+  const graph=pre.textContent,theme=settings.dark && !light?'dark':'neutral',key=theme+'\n'+graph;
   const id='studio-graph-'+(++sequence);
   try {
     const task=graphQueue.then(async()=>{
@@ -299,9 +300,9 @@ async function drawGraph(node,valid) {
     node.title='暂时无法渲染，点击检查图表语法';
   }
 }
-export async function enhance(root,valid=()=>true) {
+export async function enhance(root,valid=()=>true,light=false) {
   await Promise.all([
     ...Array.from(root.querySelectorAll('.tex[data-tex]'),node=>typeset(node,valid)),
-    ...Array.from(root.querySelectorAll('.diagram'),node=>drawGraph(node,valid))
+    ...Array.from(root.querySelectorAll('.diagram'),node=>drawGraph(node,valid,light))
   ]);
 }

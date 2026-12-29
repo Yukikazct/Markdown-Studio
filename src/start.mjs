@@ -33,8 +33,9 @@ export function startPage({doc,prefs,dispatch}) {
     document.body.insertBefore(home,$('layout'));
   }
   home.innerHTML='<div class="start-inner"><div class="start-heading"><div><h1>Markdown Studio</h1>'+
-    '<p>从空白文稿或作业模板开始，写完后导出 Word 或 PDF。</p></div>'+
-    '<div class="start-actions">'+action('open','打开文件','FolderOpen')+action('new','空白文稿','Plus')+'</div></div>'+
+    '<p>整理公式和表格，按课程要求导出 Word 或 PDF。</p></div>'+
+    '<div class="start-actions">'+action('open','打开文件','FolderOpen')+action('new','空白文稿','Plus')+
+    action('importText','粘贴 AI 回答','ClipboardCopy','<kbd>Ctrl+V</kbd>')+'</div></div>'+
     '<button class="resume-draft" data-action="recover" hidden>'+glyph('History')+'<span></span>'+glyph('ChevronRight')+'</button>'+
     '<section aria-labelledby="templateHeading"><div class="start-section"><h2 id="templateHeading">作业模板</h2></div>'+
     '<div class="template-list">'+templates.map(t=>

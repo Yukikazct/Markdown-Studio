@@ -20,6 +20,9 @@ import {findIn,searchExtension} from './find.mjs';
 import {output} from './output.mjs';
 import {inspectCopies} from './revisions.mjs';
 import {startPage} from './start.mjs';
+import {importDialog,importClipboard} from './import-dialog.mjs';
+import {quickDelivery} from './delivery.mjs';
+import {submission} from './submit.mjs';
 import {DocumentPosition} from './position.mjs';
 import {Place,headingBefore,sectionFolding,revealAt,foldCurrent,unfoldAll} from './reading.mjs';
 
@@ -510,15 +513,19 @@ function nextField() {
   flushCell();
   const text=snapshot(),re=/【填写：[^\n】]+】/g;
   re.lastIndex=view.state.selection.main.to;
-  const match=re.exec(text)||re.exec(text);
+  let match=re.exec(text);
+  if (!match && view.state.selection.main.to) match=re.exec(text); // Wrap at the end of the document.
   if (!match) return notice('没有待填写的模板提示');
   selectSource(match.index,match.index+match[0].length);
 }
 async function command(action,param) {
   switch(action) {
     case 'insertImages':
-      if (param.id===doc.id && param.items?.length)
-        insert(param.items.map(({link,name})=>mdLink(name,link,true)).join('\n\n'));
+      if (param.id===doc.id && param.items?.length) {
+        const text=param.items.map(({link,name})=>mdLink(name,link,true)).join('\n\n');
+        if (refreshHome) return request('create',{id:doc.id,name:'图片文稿',text});
+        insert(text);
+      }
       return;
     case 'insertPlain':
       if (document.activeElement?.matches('input,textarea')) document.execCommand('insertText',false,param);
@@ -570,6 +577,7 @@ async function command(action,param) {
     if (active?.matches('input,textarea')) {document.execCommand(action);return;}
   }
   if ($('modal').open) return;
+  if (action==='importText' && native.campus) return importDialog(doc.id,param||undefined);
   if (refreshHome && !['open','new','newTab','reopen','folder','manual','example','about','recover','settings','shortcuts','theme','toggleDark'].includes(action)) {
     return notice('请先打开文稿，或按 Ctrl+N 新建空白文稿');
   }
@@ -653,7 +661,25 @@ async function command(action,param) {
       if (!text) return notice(all?'文稿为空':'请先在正文中选择要复制的内容，公式需完整选中');
       await request('copy',{text});notice(all?'已复制全文':'已复制选区');return;
     }
-    case 'print':case 'export':flushCell();return output(doc,snapshot(),action==='print'?'print':param,prefs);
+    case 'submitWork': {
+      if (!native.campus) return;
+      flushCell();
+      const id=doc.id,text=snapshot();
+      if (!text.trim()) return notice('请先写入内容，或按 Ctrl+Alt+V 粘贴 AI 回答');
+      const active=()=>doc.id===id && text===snapshot() && !loading;
+      if (!param?.prepared) notice('正在检查文稿…',4000);
+      return submission({doc,text,prefs,initial:param,active,jump:selectSource});
+    }
+    case 'exportPandoc':flushCell();return output(doc,snapshot(),'docx',prefs);
+    case 'print':case 'export': {
+      flushCell();
+      if (native.campus && action==='export' && (param==='docx'||param==='pdf')) {
+        const id=doc.id,text=snapshot();
+        return quickDelivery(doc,text,prefs,param,prepared=>id===doc.id && text===snapshot()?
+          command('submitWork',{prepared,type:param}):notice('内容已改变，请重新导出'));
+      }
+      return output(doc,snapshot(),action==='print'?'print':param,prefs);
+    }
   }
   if (mode==='preview') {notice('当前是阅读模式，切回写作后即可编辑。');return;}
   flushCell();
@@ -668,6 +694,13 @@ async function command(action,param) {
   takeAction(view,action,param);
 }
 function dispatch(action,value) {command(action,value).catch(report);}
+document.addEventListener('paste',e=>{
+  if (!refreshHome || $('modal').open || !e.clipboardData) return;
+  e.preventDefault();
+  const data=importClipboard(e.clipboardData);
+  if (data.text) dispatch('importText',data);
+  else notice('请从原页面复制文字或 Markdown');
+});
 document.addEventListener('click',e=>{
   const target=e.target.closest('[data-action]');
   if (target) {dispatch(target.dataset.action);return;}
@@ -703,9 +736,7 @@ document.addEventListener('drop',e=>{
   e.preventDefault();e.stopPropagation();
   const paths=native.dropPaths([...e.dataTransfer.files]);
   const id=doc.id;
-  request('drop',paths).then(items=>{
-    if (items?.length && doc.id===id) insert(items.map(({link,name})=>mdLink(name,link,true)).join('\n\n'));
-  }).catch(report);
+  request('drop',paths).then(items=>command('insertImages',{id,items})).catch(report);
 },true);
 async function main() {
   fillIcons();

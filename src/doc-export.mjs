@@ -3,7 +3,7 @@ import {imageInfo,imageUrl,localImagePrefix} from './render.mjs';
 import {parseTable} from './model.mjs';
 
 // Rasterize local SVGs only in the exported Word/ODT copy for readers without SVG support.
-async function png(src) {
+export async function png(src) {
   const image=new Image();
   image.src=src;
   await image.decode();
@@ -17,7 +17,7 @@ async function png(src) {
   context.drawImage(image,0,0,canvas.width,canvas.height);
   return canvas.toDataURL('image/png');
 }
-async function embedGraph(svg) {
+export async function embedGraph(svg) {
   const copy=svg.cloneNode(true);
   const view=copy.getAttribute('viewBox')?.trim().split(/\s+/).map(Number);
   if (view?.length===4) {

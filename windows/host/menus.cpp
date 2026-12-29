@@ -17,6 +17,7 @@ const std::map<std::string,Group>& menus() {
         {"file",{
             {L"新建文稿","new","Ctrl+N",nullptr,true},{L"新建标签页","newTab","Ctrl+T",nullptr,true},
             {L"开始与作业模板","home","Ctrl+Alt+N"},{L"从作业模板新建",">templates","",nullptr,true},
+            {L"粘贴 AI 回答或 Markdown…","importText","Ctrl+Alt+V"},
             {L"新建窗口","newWindow","Ctrl+Shift+N",nullptr,true},{L"新建原生编辑窗口","nativeWindow"},
             {L"重新打开已关闭的文件","reopen","Ctrl+Shift+T",nullptr,true},{},
             {L"打开…","open","Ctrl+O",nullptr,true},{L"打开文件夹…","folder","Ctrl+Alt+Shift+O"},
@@ -28,7 +29,7 @@ const std::map<std::string,Group>& menus() {
             {L"与磁盘上的文件比较…","compareDisk"},
             {L"恢复草稿…","recover","",nullptr,true},{L"浏览历史版本…","versions","",nullptr,true},
             {L"在文件资源管理器中显示","reveal","Ctrl+Shift+R",nullptr,true},{},
-            {L"导出",">exportMenu"},{L"打印…","print","Ctrl+P"},{L"偏好设置…","settings","Ctrl+,"},{},
+            {L"排版与提交…","submitWork","Ctrl+Alt+E"},{L"导出",">exportMenu"},{L"打印…","print","Ctrl+P"},{L"偏好设置…","settings","Ctrl+,"},{},
             {L"关闭标签页","close","Ctrl+W",nullptr,true},{L"关闭窗口","closeWindow","Alt+F4",nullptr,true}
         }},
         {"encoded",{
@@ -37,9 +38,11 @@ const std::map<std::string,Group>& menus() {
             {L"UTF-16 BE","openEncoded","","utf16be",true}
         }},
         {"exportMenu",{
+            {L"排版与提交…","submitWork","Ctrl+Alt+E"},{},
             {L"PDF…","export","Ctrl+Alt+P","pdf"},{L"HTML…","export","","html"},{L"图片 (PNG)…","export","","png"},
             {L"纯文本…","export","","txt"},{},{L"Word (.docx)…","export","","docx"},{L"EPUB…","export","","epub"},
-            {L"OpenDocument (.odt)…","export","","odt"},{L"LaTeX (.tex)…","export","","tex"}
+            {L"OpenDocument (.odt)…","export","","odt"},{L"LaTeX (.tex)…","export","","tex"},
+            {L"Word（使用 Pandoc）…","exportPandoc"}
         }},
         {"edit",{
             {L"撤销","undo","Ctrl+Z",nullptr,true},{L"重做","redo","Ctrl+Y",nullptr,true},{},

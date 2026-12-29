@@ -3,7 +3,7 @@ import {renderMarkdown,enhance,localImagePrefix} from './render.mjs';
 import {escapeHtml as esc,analyze} from './model.mjs';
 import {request,notice} from './ui.mjs';
 
-function inlineImage(src) {
+export function inlineImage(src) {
   if (!src.startsWith(localImagePrefix)) return Promise.resolve(src);
   return fetch(src).then(r=>{if(!r.ok)throw Error('图像未找到。');return r.blob();})
     .then(blob=>new Promise((resolve,reject)=>{
@@ -11,7 +11,7 @@ function inlineImage(src) {
       reader.readAsDataURL(blob);
     }));
 }
-function styleText(name) {
+export function styleText(name) {
   const sheet=[...document.styleSheets].find(x=>x.href?.endsWith('/'+name));
   return sheet ? [...sheet.cssRules].map(rule=>rule.cssText).join('\n'):'';
 }
@@ -21,7 +21,7 @@ export async function output(doc,raw,type,options) {
   root.className='prose';
   const info=analyze(raw);
   root.innerHTML=renderMarkdown(raw,info);
-  await enhance(root);
+  await enhance(root,()=>true,true);
   const tasks=[];
   let missing=0;
   for (const img of root.querySelectorAll('img')) {

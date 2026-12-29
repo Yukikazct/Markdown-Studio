@@ -22,7 +22,7 @@ Path pandoc() {
     }
     std::error_code ec;
     for (auto& dir:dirs) if (fs::is_regular_file(dir/"pandoc.exe",ec)) return dir/"pandoc.exe";
-    throw Error("此格式需要安装 Pandoc。PDF、HTML、PNG 和 TXT 可以直接导出。");
+    throw Error("此格式需要安装 Pandoc。Word、PDF、HTML、PNG 和 TXT 可以直接导出。");
 }
 void convert(const std::string& type, const std::string& markdown, const Destination& dest) {
     auto exe=pandoc();
@@ -120,7 +120,7 @@ bool printOptions(HWND owner, ICoreWebView2PrintSettings* settings) {
 
 std::string exportTitle(const std::string& type) {
     static const std::map<std::string,std::string> labels{{"pdf","PDF"},{"html","HTML"},{"png","PNG 图片"},{"txt","纯文本"},
-        {"docx","Word"},{"epub","EPUB"},{"tex","LaTeX"},{"odt","OpenDocument"},{"print","打印"}};
+        {"docx","Word"},{"zip","作业包 (Word 和 PDF)"},{"epub","EPUB"},{"tex","LaTeX"},{"odt","OpenDocument"},{"print","打印"}};
     if (!labels.contains(type)) throw Error("不支持的导出类型。");
     return labels.at(type);
 }
@@ -132,6 +132,8 @@ class ExportJob : public std::enable_shared_from_this<ExportJob> {
     int seq;
     Destination file;
     std::string type,html,paper;
+    Bytes docx;
+    bool printLayout=false;
     ComPtr<ICoreWebView2Controller> controller;
     ComPtr<ICoreWebView2> view;
     bool finished=false;
@@ -147,6 +149,7 @@ public:
             if (auto tab=job->owner.lock()) {
                 Json data=nullptr;
                 if (!cancel) data=job->type=="print"?Json{{"printed",true}}:Json{{"file",pathString(job->file.path)}};
+                if (!cancel && error.empty() && !job->file.path.empty()) tab->lastExport=job->file.path;
                 tab->reply(job->seq,std::move(data),error);
                 tab->exporting.reset();
             }
@@ -157,13 +160,20 @@ public:
         return S_OK;
     }
     void begin(Json data) {
+        if (type=="zip" || (type=="docx" && data.contains("body64"))) {
+            const auto& content=data.at("body64").get_ref<const std::string&>();
+            if (content.size()>128*MiB) throw Error("Word 文档过大，请压缩图片后再导出。");
+            docx=fromBase64(content);
+            if (!docx.starts_with("PK\x03\x04")) throw Error("未能生成有效的 Word 文档。");
+            if (type=="docx") {file.write(docx);finish();return;}
+        }
         if (type=="txt" || type=="html") {
             const auto& value=data.at(type=="txt"?"text":"html").get_ref<const std::string&>();
             file.write(value);
             finish();
             return;
         }
-        if (type!="pdf" && type!="png" && type!="print") {
+        if (type!="pdf" && type!="png" && type!="print" && type!="zip") {
             background([fmt=type,path=file,content=data.at("markdown").get<std::string>()] {
                 convert(fmt,content,path);return Json(true);
             },[weak=weak_from_this()](Json,std::string error){if (auto job=weak.lock()) job->finish(error);});
@@ -176,6 +186,7 @@ public:
             if (at!=html.npos) html.insert(at,"<style>html{scrollbar-width:none}::-webkit-scrollbar{display:none}</style>");
         }
         paper=data.value("paper","A4");
+        printLayout=data.value("printLayout",false);
         check(app->environment->CreateCoreWebView2Controller(owner.lock()->owner(),
             Callback<ICoreWebView2CreateCoreWebView2ControllerCompletedHandler>(
             [weak=weak_from_this()](HRESULT hr,ICoreWebView2Controller* instance)->HRESULT {
@@ -264,7 +275,8 @@ public:
         prefs->put_ShouldPrintHeaderAndFooter(FALSE);
         prefs->put_PageWidth(paper=="A5"?148/25.4:paper=="Letter"?8.5:210/25.4);
         prefs->put_PageHeight(paper=="A5"?210/25.4:paper=="Letter"?11:297/25.4);
-        prefs->put_MarginLeft(.6);prefs->put_MarginRight(.6);prefs->put_MarginTop(.65);prefs->put_MarginBottom(.7);
+        prefs->put_MarginLeft(printLayout?0:.6);prefs->put_MarginRight(printLayout?0:.6);
+        prefs->put_MarginTop(printLayout?0:.65);prefs->put_MarginBottom(printLayout?0:.7);
         if (type=="print") {
             owner.lock()->exportDeadline=0;
             if (!printOptions(owner.lock()->owner(),prefs.Get())) {finish({},true);return;}
@@ -280,7 +292,10 @@ public:
                     if (auto job=weak.lock()) job->guard([&] {
                         check(hr,"PDF 导出失败");
                         if (!stream) throw Error("没有获得 PDF 内容。");
-                        job->file.write(readStream(stream)); job->finish();
+                        auto pdf=readStream(stream);
+                        if (job->type=="zip") job->file.write(submissionZip(utf8(job->file.path.stem().wstring()),job->docx,pdf));
+                        else job->file.write(pdf);
+                        job->finish();
                     });
                     return S_OK;
                 }).Get()));
@@ -293,14 +308,17 @@ void Tab::checkExport() {
 }
 void Tab::exportFile(int seq, Json data) {
     if (exporting) throw Error("请等待上一次导出完成。");
+    if (data.contains("id") && data.at("id")!=doc.key) throw Error("文稿已切换，请重新导出。");
     auto type=data.at("type").get<std::string>();
     exportTitle(type);
     Path file;
     if (type!="print") {
         auto base=doc.file.empty()?(root.empty()?knownFolder(FOLDERID_Documents):root):doc.file.parent_path();
         auto stem=doc.file.empty()?wide(safeFilename(doc.name())):doc.file.stem().wstring();
+        if (data.contains("name")) stem=wide(safeFilename(data.at("name").get_ref<const std::string&>()));
         file=chooseSave(owner(),base/(stem+L"."+wide(type)),type);
         if (file.empty()) {reply(seq);return;}
+        if (lower(file.extension().wstring())!=L"."+wide(type)) throw Error("请使用 ."+type+" 文件扩展名。");
         if (app->find(file)) throw Error("导出文件不能覆盖已打开的文稿。");
     }
     exporting=std::make_shared<ExportJob>(shared_from_this(),seq,file,type);

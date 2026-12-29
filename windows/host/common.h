@@ -100,4 +100,5 @@ struct Destination {
 void atomicWrite(const Path& file, std::string_view bytes, bool replace = true,
                  const std::function<void()>& beforeCommit = {});
 std::string safeFilename(std::string_view title);
+Bytes submissionZip(std::string_view name, std::string_view docx, std::string_view pdf);
 } // namespace studio

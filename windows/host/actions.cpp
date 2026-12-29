@@ -5,6 +5,11 @@ Json Tab::request(const std::string& name, const Json& value) {
     auto frame=parent.lock();
     if (!frame || dead) return nullptr;
     if (name=="save") return save(value);
+    if (name=="revealExport") {
+        if (lastExport.empty() || !fs::is_regular_file(lastExport)) throw Error("找不到上次导出的文件。");
+        showInFolder(lastExport);
+        return nullptr;
+    }
     if (name=="opened") return doc.changedOnDisk();
     if (name=="list") return listFiles(root,value.is_string()?pathOf(value):root);
     if (name=="drafts") return app->store.drafts(app->active());
@@ -46,10 +51,12 @@ Json Tab::request(const std::string& name, const Json& value) {
             item=templates.at(value.get<size_t>());
         } else if (value.at("id")!=doc.key) throw Error("当前文稿已切换，请再次选择模板。");
         const auto& text=item.at("text").get_ref<const std::string&>();
-        if (text.size()>2*MiB) throw Error("模板内容过长。");
+        if (text.size()>2*MiB) throw Error("内容过长，请保存为文件后打开。");
         auto next=Document::untitled(text,safeFilename(item.value("name","未命名")),!text.empty());
+        auto target=shared_from_this();
         if (welcome && !doc.dirty && !busy && !exporting) setDocument(std::move(next));
-        else frame->add(std::move(next),root);
+        else target=frame->add(std::move(next),root);
+        if (!target->plain && item.value("review",false)) target->send("submitWork");
     } else if (name=="new" || name=="newTab") {
         if (welcome && !plain && !doc.dirty && !busy && !exporting) setDocument(Document::untitled());
         else frame->add(Document::untitled(),root);

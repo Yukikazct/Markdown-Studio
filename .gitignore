@@ -16,3 +16,5 @@ tests/results/
 *.app/
 windows/build/
 windows/.vs/
+windows/tests/word/bin/
+windows/tests/word/obj/

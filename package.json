@@ -44,6 +44,7 @@
     "electron": "^43.10.1",
     "electron-builder": "^26.0.12",
     "esbuild": "^0.28.2",
+    "fflate": "0.8.4",
     "highlight.js": "^11.13.0",
     "katex": "^0.19.4",
     "lucide": "^1.96.0",

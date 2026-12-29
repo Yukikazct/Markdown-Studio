@@ -19,7 +19,7 @@ add_library(md4c STATIC build/md4c.c)
 target_compile_definitions(md4c PUBLIC MD4C_USE_UTF16)
 target_compile_options(md4c PRIVATE /utf-8 /guard:cf)
 target_include_directories(md4c SYSTEM PUBLIC "${MD4C_ROOT}/src")
-add_library(StudioCore STATIC host/common.cpp host/document.cpp host/library.cpp host/images.cpp host/storage.cpp host/preview.cpp)
+add_library(StudioCore STATIC host/common.cpp host/document.cpp host/library.cpp host/images.cpp host/storage.cpp host/preview.cpp host/bundle.cpp)
 # CMake writes absolute paths in the system code page when generating a VS
 # precompiled header. Include through host/ so /utf-8 also works in Chinese paths.
 target_precompile_headers(StudioCore PRIVATE "<common.h>")

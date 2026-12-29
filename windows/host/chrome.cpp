@@ -148,6 +148,10 @@ void Frame::layout() {
             right-=step;
         }
         right-=units(16);
+        if (width>=units(898)) {
+            add({right-units(107),y,right,bottom},"submitWork",L"排版与提交  Ctrl+Alt+E");
+            right-=units(113);
+        }
         button("exportMenu",L"导出");
     } else {
         auto step=units(width>=units(760)?54:45);
@@ -225,6 +229,9 @@ void Frame::drawHeader(HDC dc) {
         } else if (action=="menu") {
             if (hot) c.round(rect,color.hover,units(5));
             c.text(menuNames.at(item.index).second,rect,color.ink,c.regular);
+        } else if (action=="submitWork") {
+            c.round(rect,hot?color.hover:color.tint,units(5));
+            c.text(L"排版与提交",rect,color.accent,c.strong);
         } else if (action=="mode") {
             auto& [key,name]=modes.at(item.index);
             bool selected=active && active->mode==key;

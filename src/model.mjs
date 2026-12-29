@@ -235,7 +235,7 @@ export function contentsHtml(headings) {
     '<span>添加标题后将自动生成目录</span>')+'</nav>';
 }
 
-function cellsWithBounds(raw) {
+export function cellsWithBounds(raw) {
   const cells=[];
   let start=0, escaped=false;
   for (let i=0;i<=raw.length;i++) {
@@ -254,7 +254,7 @@ export function parseTable(raw) {
   const lines=raw.split('\n');
   const separator=isSeparator(lines[0])?0:1;
   const cells=lines.map(cellsWithBounds);
-  const columns=Math.max(...cells.map(r=>r.length));
+  const columns=cells.reduce((n,r)=>Math.max(n,r.length),0);
   const rows=cells.map(row=>Array.from({length:columns},(_,i)=>row[i]?.value??''));
   const align=rows[separator].map(v=>v.startsWith(':') ? v.endsWith(':')?'center':'left' : v.endsWith(':')?'right':'');
   return {lines,columns,rows,cells,separator,align};

@@ -24,15 +24,13 @@ bool inRange(const Json& v, int low, int high) {
 bool validSetting(const std::string& key, const Json& value) {
     static const std::set<std::string> flags{
         "numberEquations","cjk","resume","progress","smartPaste","remote","autoSave","versions","startBlank",
-        "focusMode","typewriter","sideVisible","flat","nativeWrap","rememberRecent","pageNumbers","firstIndent"
+        "focusMode","typewriter","sideVisible","flat","nativeWrap","rememberRecent"
     };
     static const std::map<std::string,std::set<std::string>> choices{
         {"theme",{"auto","light","paper","dark","blue"}},{"font",{"serif","sans","mono"}},
         {"engine",{"mathjax","katex"}},{"mode",{"writing","source","preview","split"}},
         {"nativeMode",{"source","preview","split"}},{"sideTab",{"files","outline"}},
-        {"paper",{"A4","A5","Letter"}},{"layout",{"paper","report","notes"}},
-        {"bodyFont",{"SimSun","Microsoft YaHei","KaiTi","FangSong"}},
-        {"submitFormat",{"docx","pdf","zip"}}
+        {"paper",{"A4","A5","Letter"}}
     };
     if (flags.contains(key)) return value.is_boolean();
     if (auto it=choices.find(key);it!=choices.end())
@@ -42,9 +40,6 @@ bool validSetting(const std::string& key, const Json& value) {
     if (key=="leading") return value.is_number() && value>=1.2 && value<=3;
     if (key=="width") return inRange(value,420,2000);
     if (key=="sideWidth") return value.is_number() && value>=120 && value<=1200;
-    if (key=="bodySize") return value==10.5 || value==12 || value==14;
-    if (key=="lineSpacing") return value==1.25 || value==1.5 || value==2;
-    if (key=="margin") return inRange(value,15,35);
     return false;
 }
 Json cleanSettings(const Json& source, bool& bad) {

@@ -51,6 +51,89 @@ dialog footer {background:var(--sidebar);border-top:1px solid var(--line)}
   .tree-row.active {outline:1px solid Highlight}
 }
 
+/* Delivery and format preview */
+#modal.submission {width:min(1100px,96vw);max-width:96vw;max-height:96vh;overflow:hidden}
+.submission #form {display:flex;flex-direction:column;height:min(814px,94vh)}
+.submission header {padding:12px 18px 10px;flex:none}
+.submission #dialogBody {display:flex;flex-direction:column;padding:0;max-height:none;min-height:0;overflow:hidden;flex:1}
+.submit-grid {display:grid;grid-template-columns:342px minmax(0,1fr);min-height:0;flex:1;border-block:1px solid var(--hairline)}
+.submit-controls,.preview-area {display:flex;flex-direction:column;overflow:hidden}
+.submit-controls {border-right:1px solid var(--hairline)}
+.submit-tabs {display:flex;gap:5px;padding:9px 17px;flex:none}
+.submit-tabs button {flex:1;background:var(--sidebar);gap:7px;font-size:13px;height:32px}
+.submit-tabs [aria-pressed=true] {color:var(--key);background:var(--tint);font-weight:600}
+.review-tab span {font-weight:600;font-size:12px;color:var(--key)}
+.review-tab.has-issues span {background:#fff1dc;color:#93520a;border-radius:10px;padding:0 6px}
+.dark .review-tab.has-issues span {background:#694716;color:#ffe4ba}
+.format-panel,.review-panel {overflow:auto;min-height:0;padding:0 17px 12px;scrollbar-gutter:stable}
+.format-panel {font-size:12px}
+#dialogBody .format-panel label {flex-direction:column;align-items:stretch;gap:4px;min-width:0;padding:4px 0;color:var(--muted)}
+#dialogBody .format-panel label.tick {flex-direction:row;justify-content:flex-start;align-items:center;gap:8px;align-self:end;min-height:39px}
+#dialogBody :is(.tick,.import-options) input[type=checkbox] {flex:none}
+#dialogBody .format-panel label>input[type=number],#dialogBody .format-panel select {width:100%;height:31px;padding:4px 7px;color:var(--ink);font-size:13px;flex:none}
+.preset-row {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end}
+.import-sample {margin-bottom:4px;height:31px;padding-inline:9px;color:var(--key)}
+#dialogBody .sample-info {margin:4px 0 5px;line-height:1.6}
+.format-panel details {padding:0 0 6px;border-top:1px solid var(--hairline)}
+.format-panel summary {font-size:13px;font-weight:600;line-height:32px;cursor:pointer;list-style-position:inside}
+.format-panel :is(summary:focus-visible,button:focus-visible) {outline-offset:0}
+.choice-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:12px}
+.course-buttons,.course-editor {display:flex;gap:6px;margin:7px 0;justify-content:space-between}
+.course-buttons {border-top:1px solid var(--hairline);padding-top:9px}
+.course-buttons button {color:var(--key);padding:0 2px}
+.course-editor input {flex:1;min-width:0}
+.word-count {margin:10px 0 5px;line-height:1.75;color:var(--muted)}
+.word-count strong {font-size:24px;color:var(--ink);letter-spacing:-.8px}
+.word-count span {display:block;font-size:12px}
+#dialogBody .review-panel label>.word-goal[type=number] {width:117px;flex:none}
+.check-heading {border-top:1px solid var(--hairline);font-size:14px;font-weight:600;margin:8px 0;padding-top:14px}
+.check-list {display:flex;flex-direction:column;gap:5px;margin-bottom:14px}
+.check-list button {gap:8px;display:flex;align-items:flex-start;text-align:left;white-space:normal;height:auto;min-height:38px;padding:10px 6px;line-height:1.55;border-radius:6px;background:var(--sidebar);cursor:pointer}
+.check-list button:hover {background:var(--tint)}
+.check-list button span:first-of-type {flex:1;overflow-wrap:anywhere}
+.check-list button span+span {flex-shrink:0;color:var(--muted);font-size:12px}
+.check-list svg {color:#b86b17;margin-top:2px}
+.check-list [data-severity=error] svg {color:#ce4343}
+.dark .check-list svg {color:#ffd285}
+.dark .check-list [data-severity=error] svg {color:#ff9494}
+.preview-area {background:var(--sidebar)}
+.preview-toolbar,.preview-stats {display:flex;align-items:center;font-size:12px;line-height:1.6;padding:10px 17px;gap:13px;color:var(--muted)}
+.preview-toolbar strong {font-size:13px;color:var(--ink);font-weight:600}
+.layout-note {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.preview-toolbar button {margin-left:auto;color:var(--key)}
+.preview-stats {justify-content:center;text-align:center}
+.page-window {overflow:auto;flex:1;min-height:0;outline-offset:-2px;padding:4px 15px 14px;scrollbar-gutter:stable}
+.preview-sheet {background:#fff;color:#111;box-shadow:0 1px 5px #14223c20;margin:auto;min-height:100%;overflow:hidden;color-scheme:light}
+.submit-message {padding:8px 18px;line-height:1.6;color:var(--key);background:var(--tint);font-size:12px;max-height:70px;overflow:auto;overflow-wrap:anywhere}
+.submit-message.alert {color:#8b4a00;background:#fff2d6}
+.dark .submit-message.alert {color:#ffda9e;background:#4a341f}
+.submit-message button {font-weight:600;margin-left:8px;text-decoration:underline}
+.submit-footer {display:flex;align-items:center;padding:12px 17px;gap:12px}
+.submit-filename {display:flex;align-items:center;position:relative;min-width:0;flex:1}
+.submit-filename span {position:absolute;right:11px;color:var(--muted);pointer-events:none}
+.submit-filename input {padding:5px 52px 5px 10px;width:100%;min-width:0;height:33px}
+#dialogBody .submit-footer select {width:173px;height:33px}
+.submit-footer .submit-file {height:33px;width:121px;flex-shrink:0}
+@media(max-width:850px) {
+  .submit-grid {grid-template-columns:294px minmax(0,1fr)}
+  .submit-tabs,.format-panel,.review-panel {padding-inline:11px}
+  .preview-toolbar,.preview-stats {padding-inline:11px;gap:7px;font-size:11px}
+  .preview-toolbar strong {display:none}
+  .submit-footer {gap:7px;padding-inline:10px}
+  #dialogBody .submit-footer select {width:148px}
+  .submit-footer .submit-file {width:106px}
+}
+@media(max-width:560px) {
+  .submit-grid {display:flex;flex-direction:column;overflow:auto}
+  .submit-controls,.preview-area {min-height:400px;flex:none}
+  .format-panel,.review-panel {height:auto;overflow:visible}
+  .submit-footer {flex-wrap:wrap}
+  .submit-filename {flex-basis:100%}
+}
+@media(forced-colors:active) {
+  .submit-tabs [aria-pressed=true],.revision-list button[aria-current] {outline:2px solid Highlight}
+}
+
 /* A start tab always contains an empty document. Only an explicit choice
    creates an editable draft, with all identifying fields left optional. */
 #startPage {overflow:auto;height:100%;background:linear-gradient(158deg,var(--tint) -38%,transparent 38%),var(--paper);padding:0 32px}
@@ -59,6 +142,7 @@ dialog footer {background:var(--sidebar);border-top:1px solid var(--line)}
 .start-heading h1 {margin:0;font-size:32px;font-weight:650;letter-spacing:-1.2px;color:var(--ink);line-height:1.2}
 .start-heading p {color:var(--muted);font-size:13px;margin:9px 0 0}
 .start-actions {gap:10px}
+.start-actions kbd {font:12px var(--interface);opacity:.84}
 .start-actions button,.resume-draft {height:37px;border:1px solid var(--hairline);background:var(--paper);border-radius:6px;font-size:13px;font-weight:500;padding:0 15px;gap:9px}
 .start-actions button:hover {background:var(--hover)}
 .start-actions button:last-child {background:var(--key);color:var(--paper);border-color:var(--key)}
@@ -106,6 +190,9 @@ dialog footer {background:var(--sidebar);border-top:1px solid var(--line)}
   .start-heading h1 {font-size:28px}
 }
 @media(max-width:805px) {
+  .start-heading {flex-wrap:wrap}
+  .start-actions {flex-wrap:wrap}
+  .start-heading p {max-width:none!important}
   .template-list {grid-template-columns:repeat(2,minmax(0,1fr))}
   .template-list button {display:grid;grid-template-columns:36px 1fr;gap:2px 11px;min-height:78px;align-content:center}
   .template-icon {grid-row:span 2;align-self:center;margin:0}
@@ -116,6 +203,16 @@ dialog footer {background:var(--sidebar);border-top:1px solid var(--line)}
   .start-heading {flex-wrap:wrap}
   .template-list,.start-lower,.template-form {grid-template-columns:1fr}
 }
+#modal.import-modal {width:730px}
+#dialogBody .import-wrap p {margin:0 0 12px}
+.import-text {display:block;resize:none;border:1px solid var(--hairline);height:clamp(108px,37vh,330px);width:100%;padding:14px 16px;border-radius:6px;background:var(--sidebar);font:14px/1.75 var(--mono);user-select:text}
+.import-text:focus {outline:1px solid var(--key);border-color:var(--key)}
+.import-detail {font-size:12px;color:var(--muted);margin:8px 0;min-height:20px}
+.import-options,.import-footer {display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+#dialogBody .import-options label {gap:8px}
+.import-options .original {color:var(--key)}
+.import-footer {justify-content:flex-end;margin:12px 0 5px;padding-top:14px;border-top:1px solid var(--hairline)}
+.import-footer button {height:32px}
 
 /* History, disk changes and recovery use a read-only Markdown comparison. */
 #diskChange {color:var(--key);background:var(--tint);font-weight:600}

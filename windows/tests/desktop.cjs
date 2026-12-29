@@ -186,8 +186,8 @@ async function academic() {
     await shot('split');
     await t.windowShot('windows-split');
     const which=spawnSync('where.exe',['pandoc.exe'],{windowsHide:true});
-    const types=['html','txt','pdf','png',...(which.status===0?['docx','epub','odt','tex']:[])];
-    if (types.length===4) console.log('  Pandoc not installed, skipping optional converters.');
+    const types=['html','txt','pdf','png','docx',...(which.status===0?['epub','odt','tex']:[])];
+    if (types.length===5) console.log('  Pandoc not installed, skipping optional converters.');
     for (const type of types) {
       const file=exported(tmp,type);
       await action('export',type);
@@ -504,7 +504,7 @@ async function book() {
     assert.equal(fs.readFileSync(path.join(tmp.profile,'native.done'),'utf8'),'ok');
     fs.copyFileSync(path.join(tmp.profile,'native.bmp'),path.join(results,'native.bmp'));
   });
-  const cases={smoke,templates,standalone,native,academic,typing,recovery,crash,clipboard,encoding,book};
+  const cases={smoke,templates,standalone,native,academic,...require('./student.cjs').cases(suite,testHost),typing,recovery,crash,clipboard,encoding,book};
   for (const [name,fn] of Object.entries(cases))
     if (!process.env.STUDIO_CASE || process.env.STUDIO_CASE.split(',').includes(name)) await fn();
 })().catch(error=>{console.error(error);process.exitCode=1;});
