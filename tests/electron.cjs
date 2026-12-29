@@ -198,7 +198,7 @@ async function suite() {
       }
       if (type==='pdf') {
         assert.equal(data.subarray(0,5).toString(),'%PDF-');
-        assertPdfText(out,['研究笔记','数据示例','这是另一个同名章节']);
+        assertPdfText(out,['研究笔记','数据示例','这是另一个同名章节','原位编辑','维度','原文','伪标题','阅读','输出']);
       }
       if (type==='docx') {
         const xml=execFileSync('unzip',['-p',out,'word/document.xml'],{encoding:'utf8'});

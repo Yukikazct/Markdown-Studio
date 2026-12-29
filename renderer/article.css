@@ -94,6 +94,13 @@
 .dark :is(.hljs-title,.hljs-built_in,.hljs-type,.hljs-class .hljs-title) {color:#91bcff}
 .dark :is(.hljs-meta,.hljs-symbol,.hljs-bullet,.hljs-link,.hljs-deletion) {color:#f39a78}
 @media print {
+  /* Prefer a system TrueType face for print. Skia can drop PingFang glyphs on macOS 15. */
+  :root {
+    --print-cjk:"Heiti SC","Hiragino Sans GB","PingFang SC","Microsoft YaHei";
+    --body-font:"Helvetica Neue",var(--print-cjk),-apple-system,BlinkMacSystemFont,sans-serif;
+    --mono:"SFMono-Regular","Menlo","Cascadia Code","Liberation Mono",var(--print-cjk),monospace;
+  }
+  .diagram svg :is(text,tspan) {font-family:var(--body-font)!important}
   * {-webkit-print-color-adjust:exact;print-color-adjust:exact}
   body, .prose {margin:0!important;max-width:none!important;padding:0!important;background:white!important}
   .prose h1,.prose h2,.prose h3,.prose h4 {break-after:avoid}

@@ -72,7 +72,7 @@ async function run() {
     await app.evaluate(({dialog},file)=>dialog.showSaveDialog=async()=>({filePath:file,canceled:false}),pdf);
     await action('export','pdf');
     for (let i=0;i<140&&!fs.existsSync(pdf);i++) await p.waitForTimeout(90);
-    assertPdfText(pdf,['读懂正态分布','曲线下的面积','参考代码']);
+    assertPdfText(pdf,['读懂正态分布','曲线下的面积','参考代码','标准差','收集成绩','绘制直方图']);
     console.log('✓ Word 中的可编辑公式、图表和正文引用以及 PDF 全文');
     assert.equal(await snapshot(),text);
     assert.deepEqual(ctx.errors,[]);
