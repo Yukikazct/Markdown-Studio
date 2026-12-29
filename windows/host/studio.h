@@ -25,7 +25,7 @@ constexpr auto EntryUrl = L"https://mdstudio.invalid/index.html";
 constexpr UINT_PTR DraftTimer = 0x4D530001, SaveTimer = 0x4D530002, ExportTimer = 14, LoadTimer = 15;
 constexpr UINT_PTR PreviewTimer = 0x4D530003;
 constexpr int ResourceManual = 110, ResourceExample = 111, ResourceGraph = 112, ResourceLicense = 113, ResourceNotices = 114;
-constexpr int ResourceNativeManual = 115, ResourceTemplates = 116;
+constexpr int ResourceNativeManual = 115, ResourceTemplates = 116, ResourceCourseExample = 117;
 
 struct Command {
     std::string name;

@@ -40,7 +40,8 @@ async function suite(name,exe,setup,run) {
       for (const p of instance.pages()) {
         console.error(await p.evaluate(()=>({
           title:document.getElementById('fileName')?.textContent,view:document.body.dataset.view,
-          toast:document.querySelector('#toast')?.textContent,focus:document.activeElement?.className
+          toast:document.querySelector('#toast')?.textContent,focus:document.activeElement?.className,
+          dialog:document.querySelector('#modal[open]')?.className,message:document.querySelector('.word-message,.submit-message')?.textContent
         })).catch(()=>{}));
       }
       await instance.shot('failure').catch(()=>{});
@@ -57,8 +58,18 @@ async function smoke() {
     assert.equal(await plainName(p),'开始');
     assert.equal(await p.locator('#startPage [data-template]').count(),8);
     assert.equal(await snapshot(),'');
+    const example=await newPage(ctx,()=>p.locator('#startPage [data-action=courseExample]').click());
+    await example.waitForSelector('#modal.submission[open]');
+    assert.match(await example.locator('.preview-stats').textContent(),/4 个可编辑公式/);
+    assert.equal(await example.locator('.check-list button').count(),0);
+    assert.equal(await snapshot(),'');
+    await example.keyboard.press('Escape');
+    await request('close',null,example).catch(()=>{});
+    await until(()=>pages().length===1,'close student sample');
     const help=await newPage(ctx,()=>request('manual'));
     assert.match(await snapshot(help),/Ctrl\+S/);
+    assert.match(await snapshot(help),/Ctrl\+Alt\+W/);
+    assert.match(await snapshot(help),/Word 和 PDF 可直接导出/);
     assert.doesNotMatch(await snapshot(help),/[⌘⇧⌥]/);
     await request('close',null,help).catch(()=>{});
     await until(()=>pages().length===1,'close help');

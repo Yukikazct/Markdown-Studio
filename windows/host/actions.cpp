@@ -131,6 +131,11 @@ Json Tab::request(const std::string& name, const Json& value) {
     } else if (name=="restoreLegacy") frame->add(Document::untitled(value.get<std::string>(),"草稿副本",true));
     else if (name=="manual") frame->add(app->manual(!!plain));
     else if (name=="example") app->example(frame);
+    else if (name=="courseExample") {
+        auto sample=Document::untitled(std::string(resource(ResourceCourseExample)),"统计练习与排版演示");
+        auto target=frame->add(std::move(sample));
+        if (!target->plain) target->send("submitWork");
+    }
     else if (name=="copy") setClipboard(owner(),value.at("text").get_ref<const std::string&>());
     else if (name=="about") showAbout(owner());
     else throw Error("未知操作。");

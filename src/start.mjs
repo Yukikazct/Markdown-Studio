@@ -45,7 +45,7 @@ export function startPage({doc,prefs,dispatch}) {
     '<div class="start-lower"><section><div class="start-section"><h2>最近打开</h2><button class="clear-recent" hidden>清空记录</button></div>'+
     '<div class="start-recent"></div></section><section><div class="start-section"><h2>常用操作</h2></div>'+
     '<div class="start-tools">'+action('folder','打开文件夹','FolderOpen')+action('recover','恢复草稿','History')+
-    action('example','图文示例','BookOpenText')+action('manual','快速入门','CircleHelp','<kbd>F1</kbd>')+'</div></section></div>'+
+    action('courseExample','作业排版示例','BookOpenText')+action('manual','快速入门','CircleHelp','<kbd>F1</kbd>')+'</div></section></div>'+
     '<div class="start-foot">'+glyph('ShieldCheck',15)+'文稿保存在本机<span></span>'+
     '<button data-action="settings">'+glyph('Settings',15)+'偏好设置</button></div></div>';
   fillIcons(home);

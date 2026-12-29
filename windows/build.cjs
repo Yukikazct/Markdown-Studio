@@ -5,6 +5,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const {execFileSync, spawn} = require('node:child_process');
 const {version} = require('../package.json');
+const signing = require('./sign.cjs');
 process.chdir(path.join(__dirname, '..'));
 const args = new Set(process.argv.slice(2));
 const build = 'windows/build';
@@ -56,7 +57,10 @@ function resources(sdk,md4c) {
     .replace('</head>', '  <link href="windows.css" rel="stylesheet">\n</head>');
   write(web+'/index.html',html);
   write(web+'/app.js',shortcuts(read(web+'/app.js')));
-  write(web+'/manual.md',shortcuts(read('assets/manual.md')));
+  const help=shortcuts(read('assets/manual.md'))
+    .replace('## 从一个标题开始',read('windows/course-help.md').trim()+'\n\n## 从一个标题开始')
+    .replace('Word 等格式使用本机的 Pandoc。','Word 和 PDF 可直接导出。EPUB、ODT、LaTeX 及可选的第二种 Word 转换方式使用本机的 Pandoc。');
+  write(web+'/manual.md',help);
   const {templates,draftText}=require('../src/templates.mjs');
   write(web+'/templates.json',JSON.stringify(templates.map(t=>({id:t.id,name:t.name,text:draftText(t)}))));
   const nativeNotices=read('windows/nlohmann.LICENSE.txt')+'\n\nMD4C 0.5.3\n'+read(md4c+'/LICENSE.md');
@@ -70,7 +74,7 @@ function resources(sdk,md4c) {
     web+'/index.html','windows/web/bridge.js','renderer/article.css','renderer/styles.css','windows/web/windows.css',
     web+'/app.js',web+'/katex.min.css',web+'/mathjax.js',web+'/mermaid.js',
     web+'/manual.md','示例/读懂正态分布.md','示例/正态分布.svg','LICENSE',web+'/THIRD_PARTY_NOTICES.txt','windows/native.md',
-    web+'/templates.json'
+    web+'/templates.json','示例/统计练习与排版演示.md'
   ];
   const line = (id,type,file) => id+' '+type+' "'+path.resolve(file).replaceAll('\\','/')+'"\n';
   // Windows resource IDs start at 101. Use UTF-8 to support non-ASCII build paths.
@@ -104,24 +108,34 @@ function installer(dest,files) {
     archive,'56997fdefe25e7928a1a68b4583d08b240b66cf660234053b20131a74cc082f4');
   run('tar.exe','-xzf',archive,'-C',deps);
   const size=Object.values(files).reduce((n,file)=>n+Math.ceil(fs.statSync(file).size/1024),0);
+  const extra=signing.enabled?['/DSIGN_UNINSTALL="'+process.execPath+'" "'+path.resolve('windows/sign.cjs')+'" "%1"']:[];
   execFileSync(path.join(dir,'makensis.exe'),['/V3','/INPUTCHARSET','UTF8','/DVERSION='+version,
-    '/DDIST='+path.resolve(dest),'/DSIZE_KB='+size,path.resolve('windows/installer.nsi')],
+    '/DDIST='+path.resolve(dest),'/DSIZE_KB='+size,...extra,path.resolve('windows/installer.nsi')],
     {env:{...process.env,NSISDIR:dir},stdio:'inherit',windowsHide:true});
 }
 function dist() {
+  signing.preflight();
   const dest=mkdir('dist/'+version+'/windows');
   const name='Markdown-Studio-'+version+'-win-x64';
   const files={'Markdown Studio.exe':bin,'Markdown Studio Native.exe':light,'LICENSE.txt':'LICENSE',
     'THIRD_PARTY_NOTICES.txt':web+'/THIRD_PARTY_NOTICES.txt', '使用说明.md':'windows/README.md'};
   for (const [out,src] of Object.entries(files)) fs.copyFileSync(src, dest+'/'+out);
+  if (!signing.enabled) console.warn('未指定代码签名证书。生成的程序与安装包仅用于未签名测试。');
+  for (const file of ['Markdown Studio.exe','Markdown Studio Native.exe']) signing.sign(path.join(dest,file));
   run('tar.exe','-a','-cf',dest+'/'+name+'.zip','--options','zip:hdrcharset=UTF-8','-C',dest,...Object.keys(files));
   installer(dest,files);
+  signing.sign(path.join(dest,name+'-setup.exe'));
   write(dest+'/SHA256SUMS.txt',['Markdown Studio.exe','Markdown Studio Native.exe',name+'.zip',name+'-setup.exe']
     .map(f=>digest(dest+'/'+f)+'  '+f+'\n').join(''));
   run(process.execPath,'windows/tests/distribution.cjs');
+  run(process.execPath,'windows/tests/installer.cjs');
   console.log('Windows x64 · '+path.resolve(dest));
 }
 if(process.platform!=='win32') throw Error('请在 64 位 Windows 中构建。');
+if (args.has('--dist')) {
+  signing.preflight();
+  delete process.env.STUDIO_CASE; // Release validation always covers all groups.
+}
 const sdk=dependency('microsoft.web.webview2','1.0.4402.50','ce932a5fc2e49a050839434eec3d31f8ff0b7cb8e2ffcc79cb541b256f4b1f2b');
 const json=dependency('nlohmann.json','3.12.0','88777c34865f4da2621dd9adcdf708cfddd2d529b4b9f67f5dea1a2cb4a8eb7f');
 const md4c=path.resolve(build,'deps/md4c-release-0.5.3');

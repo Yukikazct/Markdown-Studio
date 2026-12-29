@@ -97,6 +97,7 @@ const std::map<std::string,Group>& menus() {
             {L"夜间","theme","","dark",true},{L"墨蓝","theme","","blue",true}
         }},
         {"help",{
+            {L"作业排版示例 · 统计练习","courseExample","",nullptr,true},
             {L"Markdown 快速入门","manual","F1",nullptr,true},{L"图文示例 · 读懂正态分布","example","",nullptr,true},
             {L"快捷键","shortcuts"},{L"Markdown 语法参考","reference","",nullptr,true},{},
             {L"关于 Markdown Studio","about","",nullptr,true}
@@ -270,7 +271,7 @@ void Frame::invoke(Command cmd) {
         if (key=="clearRecent") {tab->request(key,nullptr);return;}
         if (key=="reference") {openUrl(hwnd,"https://commonmark.org/help/");return;}
         if (key=="home" || key=="nativeTemplate" || key=="openEncoded" || key=="nativeWindow" || key=="newWindow" || key=="new" || key=="newTab" ||
-            key=="open" || key=="reopen" || key=="folder" || key=="about" || key=="manual" || key=="example" || key=="reveal") {
+            key=="open" || key=="reopen" || key=="folder" || key=="about" || key=="manual" || key=="example" || key=="courseExample" || key=="reveal") {
             tab->request(key,value);return;
         }
         if (tab->plain) {tab->plain->command(cmd);return;}

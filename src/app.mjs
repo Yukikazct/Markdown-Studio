@@ -578,6 +578,7 @@ async function command(action,param) {
     if (active?.matches('input,textarea')) {document.execCommand(action);return;}
   }
   if ($('modal').open) return;
+  if (action==='courseExample' && native.campus) return request(action);
   if (action==='checkWord' && native.campus) return checkWord(param||undefined);
   if (action==='importText' && native.campus) return importDialog(doc.id,param||undefined);
   if (refreshHome && !['open','new','newTab','reopen','folder','manual','example','about','recover','settings','shortcuts','theme','toggleDark'].includes(action)) {

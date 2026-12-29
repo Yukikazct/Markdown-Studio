@@ -86,7 +86,7 @@ void showAbout(HWND owner) {
     auto answer=ask(owner,"Markdown Studio  "+std::string(STUDIO_VERSION),
         "Windows x64  ·  本地 Markdown 写作与阅读\n\n© 2026 Yukikazct\nMIT + No Capture License 1.1",
         {L"确定",L"项目许可",L"第三方声明",L"项目主页"});
-    if (answer==3) { openUrl(owner,"https://github.com/Yukikazct/Markdown-Studio"); return; }
+    if (answer==3) { openUrl(owner,"https://github.com/Yukikazct/Markdown-Studio/tree/windows-native"); return; }
     if (answer==1 || answer==2) {
         auto doc=Document::untitled(std::string(resource(answer==1?ResourceLicense:ResourceNotices)),
                                     answer==1?"项目许可":"第三方声明");

@@ -7,6 +7,7 @@ const crypto=require('node:crypto');
 const assert=require('node:assert/strict');
 const {execFileSync}=require('node:child_process');
 const {version}=require('../../package.json');
+const signing=require('../sign.cjs');
 const root=path.resolve(__dirname,'../..');
 const dest=path.join(root,'dist',version,'windows');
 const exe='Markdown Studio.exe';
@@ -31,13 +32,20 @@ const temp=fs.mkdtempSync(path.join(os.tmpdir(),'Markdown Studio packages - '));
 try {
   const sums=fs.readFileSync(path.join(dest,'SHA256SUMS.txt'),'utf8').trim().split(/\r?\n/);
   assert.deepEqual(sums,[exe,light,zip,setup].map(f=>hash(path.join(dest,f))+'  '+f));
-  const buffer=fs.readFileSync(path.join(dest,exe));
-  const pe=buffer.readUInt32LE(60);
-  assert.equal(buffer.toString('ascii',0,2),'MZ');
-  assert.equal(buffer.readUInt32LE(pe),0x4550);
-  assert.equal(buffer.readUInt16LE(pe+4),0x8664,'Expected a 64-bit x86 application');
-  assert.equal(buffer.readUInt16LE(pe+24+68),2,'Expected Windows GUI subsystem');
-  assert(!buffer.includes(Buffer.from('command.json')),'Do not ship the integration test harness');
+  for (const file of [exe,light,setup]) {
+    const target=path.join(dest,file);
+    signing.verify(target);
+    const buffer=fs.readFileSync(target);
+    const pe=buffer.readUInt32LE(60);
+    assert.equal(buffer.toString('ascii',0,2),'MZ');
+    assert.equal(buffer.readUInt32LE(pe),0x4550);
+    if (file!==setup) assert.equal(buffer.readUInt16LE(pe+4),0x8664,'Expected a 64-bit x86 application');
+    assert.equal(buffer.readUInt16LE(pe+24+68),2,'Expected Windows GUI subsystem');
+    assert(!buffer.includes(Buffer.from('command.json')),'Do not ship the integration test harness');
+    run('powershell.exe',['-NoProfile','-NonInteractive','-Command',
+      '$v=(Get-Item -LiteralPath $env:STUDIO_TARGET).VersionInfo; if ($v.ProductVersion -ne $env:STUDIO_EXPECTED -or $v.FileVersion -ne $env:STUDIO_EXPECTED) {throw "Unexpected version $($v.FileVersion)"}'],
+      {STUDIO_TARGET:target,STUDIO_EXPECTED:version});
+  }
   const portable=path.join(temp,'免安装版');
   fs.mkdirSync(portable);
   assert(fs.readFileSync(path.join(dest,zip)).includes(Buffer.from('使用说明.md','utf8')),'Non-UTF8 file name in ZIP');
@@ -49,8 +57,11 @@ try {
   if (seven) {
     const unpacked=path.join(temp,'安装版');
     run(seven,['x','-y','-bso0','-bsp0',path.join(dest,setup),'-o'+unpacked]);
-    validate(unpacked);
-    assert(fs.statSync(path.join(unpacked,'NSIS-LICENSE.txt')).size>0);
+    const payloads=fs.readdirSync(unpacked,{recursive:true}).filter(f=>path.basename(f)===exe);
+    assert.equal(payloads.length,1,'Expected one install payload');
+    const stage=path.dirname(path.join(unpacked,payloads[0]));
+    validate(stage);
+    assert(fs.statSync(path.join(stage,'NSIS-LICENSE.txt')).size>0);
     console.log('✓ Installer payload, application bytes and license files');
   } else console.log('  7-Zip unavailable, skipping optional NSIS payload extraction.');
   run(process.execPath,[path.join(__dirname,'desktop.cjs'),path.join(portable,exe)],{STUDIO_CASE:'smoke,standalone'});
