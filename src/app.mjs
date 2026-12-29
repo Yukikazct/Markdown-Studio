@@ -18,18 +18,20 @@ import {sidebar} from './sidebar.mjs';
 import {readerFind} from './reader-find.mjs';
 import {findIn,searchExtension} from './find.mjs';
 import {output} from './output.mjs';
+import {inspectCopies} from './revisions.mjs';
 import {DocumentPosition} from './position.mjs';
 import {Place,headingBefore,sectionFolding,revealAt,foldCurrent,unfoldAll} from './reading.mjs';
 
 const modeNames={writing:'写作',source:'源码',preview:'阅读',split:'分栏'};
 const defaults={
   theme:'light',size:16,leading:1.78,width:800,font:'sans',engine:'mathjax',remote:false,smartPaste:true,
-  numberEquations:false,cjk:true,resume:true,progress:true,autoSave:false,versions:true,startBlank:false,paper:'A4',focusMode:false,typewriter:false
+  numberEquations:false,cjk:true,resume:true,progress:true,autoSave:false,versions:true,startBlank:false,paper:'A4',focusMode:false,typewriter:false,rememberRecent:true
 };
 let rereading=false;
 let doc,view,clean,side,prefs={...defaults},nativeDark=false;
 let dirty=false,cellDirty=false,mode='writing',lastEdit='writing',loading=false,autosaveBlocked=false;
 let draftTimer,outlineTimer,saveTimer,positionFrame,activeSave;
+let editNumber=0,draftState='';
 const presentation=new Compartment();
 const stats={};
 let characters=0,statisticsFor;
@@ -104,10 +106,32 @@ function metadata() {
   $('unsaved').hidden=!dirty;
   $('encoding').textContent=doc.encoding;
   $('encoding').hidden=!doc.path;
-  $('saveStatus').textContent=autosaveBlocked?'磁盘文件有修改':dirty?'未保存':doc.path?'已保存':'';
+  $('saveStatus').textContent=autosaveBlocked?'磁盘文件有修改':dirty?draftState||'未保存':doc.path?'已保存':'';
+  if (native.campus) {
+    const status=$('saveStatus');
+    status.hidden=autosaveBlocked;
+    $('diskChange').hidden=!autosaveBlocked;
+  }
+}
+async function writeDraft() {
+  const n=editNumber,id=doc.id;
+  if (!native.campus) return native.draft(id,snapshot());
+  try {
+    const done=await request('draft',{id,text:snapshot()});
+    if (done && dirty && n===editNumber && id===doc.id) {
+      draftState='已暂存草稿';metadata();
+    }
+  } catch(e) {
+    if (dirty && n===editNumber && id===doc.id) {
+      draftState='暂存失败';metadata();
+      notice('草稿未能暂存，请立即另存文稿。'+e.message,7000);
+    }
+  }
 }
 function updateDirty(force=false) {
   if (loading || !view || !clean) return;
+  editNumber++;
+  if (draftState) {draftState='';metadata();}
   const value=doc.recovery||cellDirty||!view.state.doc.eq(clean);
   if (force || value!==dirty) {
     dirty=!!value;
@@ -116,7 +140,7 @@ function updateDirty(force=false) {
   }
   clearTimeout(draftTimer);clearTimeout(saveTimer);
   if (dirty) {
-    draftTimer=setTimeout(()=>native.draft(doc.id,snapshot()),450);
+    draftTimer=setTimeout(writeDraft,450);
     if (!rereading && prefs.autoSave && doc.path && !cellDirty && !autosaveBlocked)
       saveTimer=setTimeout(()=>save(false,false,true).catch(report),1300);
   }
@@ -283,6 +307,7 @@ function setMode(next,persist=true) {
 
 
 function loadFile(data,first=false) {
+  if ($('modal').open) $('modal').close('cancel');
   place.end();position.cancel();
   readerFind.close();
   loading=true;
@@ -336,6 +361,7 @@ function loadFile(data,first=false) {
   place.restore().catch(report);
   if (doc.line||doc.anchor) requestAnimationFrame(()=>jump(doc));
   if (doc.drafts) notice('有 '+doc.drafts+' 份未保存的文稿，可在「文件 → 恢复草稿」中取回。',5300);
+  if (doc.repairedPrefs) notice('部分本机设置无法读取，已恢复默认值。下次保存设置时将备份原配置。',6200);
 }
 function insert(text) {
   if (mode==='preview') setMode('writing');
@@ -376,6 +402,7 @@ function onPaste(e) {
 const themes={auto:'跟随系统',light:'简白',paper:'纸张',dark:'夜间',blue:'墨蓝'};
 async function settings() {
   const bools={numberEquations:'为独立公式自动编号',cjk:'优化中文标点和中英文间距',resume:'重开文件时回到上次阅读位置',progress:'显示阅读进度和当前章节',smartPaste:'粘贴富文本时转换为 Markdown',remote:'允许加载远程图片',autoSave:'自动保存已命名文稿',versions:'保存本机历史版本',startBlank:'启动时新建空白文稿'};
+  if (native.campus) bools.rememberRecent='记录最近打开的文稿';
   const values=await dialog('偏好设置',
     selectRow('主题','theme',themes,prefs.theme)+
     selectRow('正文字体','font',{sans:'系统无衬线',serif:'宋体与衬线',mono:'等宽字体'},prefs.font)+
@@ -385,14 +412,17 @@ async function settings() {
     selectRow('数学公式','engine',{mathjax:'MathJax · 离线',katex:'KaTeX · 离线'},prefs.engine)+
     selectRow('PDF 纸张','paper',{A4:'A4',A5:'A5',Letter:'Letter'},prefs.paper)+
     Object.entries(bools).map(([k,label])=>checkRow(label,k,prefs[k])).join('')+
-    '<small>无论是否开启自动保存，未保存的修改都会暂存为本机恢复草稿。历史版本在本机保留最近 10 份，适用于不超过 12 MB 的文稿。加载远程图片会访问图片所在的网站。</small>',
+    '<small>未保存的修改会以明文暂存为本机恢复草稿。历史版本在本机保留最近 10 份，适用于不超过 12 MB 的文稿。加载远程图片会访问图片所在的网站。'+
+    (native.campus?'关闭最近记录会清空应用内的列表，不清除系统历史和草稿。':'')+'</small>',
     {ok:'应用'});
   if (!values) return;
   for (const k in bools) values[k]=values[k]==='on';
   for (const k of ['size','leading','width']) values[k]=+values[k];
-  setPreferences(values);appearance(true);track();updateDirty();
+  if (native.campus) await request('prefs',values);
+  setPreferences(values,!native.campus);appearance(true);track();updateDirty();
 }
 async function historyDialog() {
+  if (native.campus) return inspectCopies('versions',doc,snapshot());
   if (!doc.path) return notice('文稿保存后才能查看历史版本');
   const list=await request('versions');
   if (!list.length) return notice('这篇文稿暂时没有已记录的旧版本');
@@ -412,6 +442,7 @@ async function historyDialog() {
   else if (id) await request('readVersion',id);
 }
 async function recover() {
+  if (native.campus) return inspectCopies('drafts',doc,snapshot(),localStorage.getItem('markdown-studio-draft'));
   const drafts=await request('drafts');
   const old=localStorage.getItem('markdown-studio-draft');
   if (old) drafts.push({id:'legacy',name:'1.0 版本最后一次缓存的内容'});
@@ -481,6 +512,14 @@ async function command(action,param) {
       return;
     case 'activated':
       if(side.current()==='files')side.refresh();
+      if (native.campus && doc.path && !activeSave && !loading) {
+        const id=doc.id,changed=await request('opened');
+        if (doc.id!==id || activeSave) return;
+        if (changed!==autosaveBlocked) {
+          autosaveBlocked=changed;metadata();updateDirty();
+        }
+        return;
+      }
       if (doc.path && !dirty && !activeSave && !loading && await request('opened') && !dirty)
         notice('文件在磁盘上已更改。可以通过「文件 → 从磁盘重新载入」查看最新内容。',4600);
       return;
@@ -534,6 +573,16 @@ async function command(action,param) {
     case 'shortcuts':return shortcuts();
     case 'recover':return recover();
     case 'versions':return historyDialog();
+    case 'compareDisk': {
+      if (!native.campus) return;
+      flushCell();
+      const id=doc.id;
+      const chosen=await inspectCopies('disk',doc,snapshot());
+      if (id!==doc.id) return;
+      if (chosen==='saveAs') return save(true);
+      if (chosen==='reload') return request('reload');
+      return;
+    }
     case 'settings':return settings();
     case 'theme':setPreferences({theme:param});appearance(true);return;
     case 'toggleDark':return command('theme',document.body.classList.contains('dark')?'light':'dark');
@@ -608,7 +657,7 @@ document.addEventListener('keydown',e=>{
 });
 reading.addEventListener('scroll',()=>{if(mode==='preview')track();if(view)position.scrolled(false);},{passive:true});
 window.addEventListener('pagehide',()=>place.end());
-window.addEventListener('blur',()=>{place.remember();closePop();if(dirty && !loading) native.draft(doc.id,snapshot());});
+window.addEventListener('blur',()=>{place.remember();closePop();if(dirty && !loading) {clearTimeout(draftTimer);writeDraft();}});
 let dragCounter=0;
 document.addEventListener('dragenter',e=>{
   if (!e.dataTransfer.types.includes('Files')) return;

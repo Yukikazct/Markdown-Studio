@@ -33,6 +33,7 @@
     } else if (data.action) dispatch?.(data.action,data.value);
   });
   Object.defineProperty(window,'markdownStudio',{value:Object.freeze({
+    campus:true,
     imagePrefix:location.origin+'/images/',
     fonts:{sans:'"Segoe UI Variable Text","Segoe UI","Microsoft YaHei",sans-serif',
       serif:'Georgia,"Source Han Serif SC","SimSun",serif'},

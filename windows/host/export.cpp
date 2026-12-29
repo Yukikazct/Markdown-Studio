@@ -24,7 +24,7 @@ Path pandoc() {
     for (auto& dir:dirs) if (fs::is_regular_file(dir/"pandoc.exe",ec)) return dir/"pandoc.exe";
     throw Error("此格式需要安装 Pandoc。PDF、HTML、PNG 和 TXT 可以直接导出。");
 }
-void convert(const std::string& type, const std::string& markdown, const Path& dest) {
+void convert(const std::string& type, const std::string& markdown, const Destination& dest) {
     auto exe=pandoc();
     auto folder=fs::temp_directory_path()/("mdstudio-"+id());
     if (!fs::create_directory(folder)) throw Error("无法准备临时导出目录。");
@@ -68,7 +68,7 @@ void convert(const std::string& type, const std::string& markdown, const Path& d
         auto details=readFile(diagnostics,4*MiB);
         throw Error(details.empty()?"Pandoc 导出失败。":utf8(wide(details).substr(0,450)));
     }
-    atomicWrite(dest,readFile(output,512*MiB));
+    dest.write(readFile(output,512*MiB));
 }
 Bytes readStream(IStream* stream) {
     LARGE_INTEGER offset{};
@@ -130,7 +130,7 @@ std::string exportTitle(const std::string& type) {
 class ExportJob : public std::enable_shared_from_this<ExportJob> {
     std::weak_ptr<Tab> owner;
     int seq;
-    Path file;
+    Destination file;
     std::string type,html,paper;
     ComPtr<ICoreWebView2Controller> controller;
     ComPtr<ICoreWebView2> view;
@@ -146,7 +146,7 @@ public:
         post([job=shared_from_this(),error=std::move(error),cancel] {
             if (auto tab=job->owner.lock()) {
                 Json data=nullptr;
-                if (!cancel) data=job->type=="print"?Json{{"printed",true}}:Json{{"file",pathString(job->file)}};
+                if (!cancel) data=job->type=="print"?Json{{"printed",true}}:Json{{"file",pathString(job->file.path)}};
                 tab->reply(job->seq,std::move(data),error);
                 tab->exporting.reset();
             }
@@ -159,7 +159,7 @@ public:
     void begin(Json data) {
         if (type=="txt" || type=="html") {
             const auto& value=data.at(type=="txt"?"text":"html").get_ref<const std::string&>();
-            atomicWrite(file,value);
+            file.write(value);
             finish();
             return;
         }
@@ -248,7 +248,7 @@ public:
                         [](ExportJob& finishedJob,const Json& response) {
                             auto bytes=fromBase64(response.at("data").get_ref<const std::string&>());
                             if (!bytes.starts_with("\x89PNG")) throw Error("未生成有效的 PNG 图片。");
-                            atomicWrite(finishedJob.file,bytes);
+                            finishedJob.file.write(bytes);
                             finishedJob.finish();
                         });
                 });
@@ -280,7 +280,7 @@ public:
                     if (auto job=weak.lock()) job->guard([&] {
                         check(hr,"PDF 导出失败");
                         if (!stream) throw Error("没有获得 PDF 内容。");
-                        atomicWrite(job->file,readStream(stream)); job->finish();
+                        job->file.write(readStream(stream)); job->finish();
                     });
                     return S_OK;
                 }).Get()));

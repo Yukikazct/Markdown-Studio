@@ -147,6 +147,31 @@ Bytes readFile(const Path& file, size_t limit) {
     return readAll(h.value,limit);
 }
 
+Destination::Destination(const Path& file):path(file),resolved(actual(file)) {
+    if (file.empty()) return;
+    Handle handle(CreateFileW(resolved.c_str(),FILE_READ_ATTRIBUTES,FILE_SHARE_READ|FILE_SHARE_WRITE|FILE_SHARE_DELETE,
+        nullptr,OPEN_EXISTING,FILE_ATTRIBUTE_NORMAL,nullptr));
+    if (!handle) {
+        if (GetLastError()==ERROR_FILE_NOT_FOUND) return;
+        fail("无法确认目标文件状态");
+    }
+    BY_HANDLE_FILE_INFORMATION info{};
+    if (!GetFileInformationByHandle(handle.value,&info)) fail("无法检查目标文件");
+    revision={{info.dwVolumeSerialNumber,info.nFileIndexHigh,info.nFileIndexLow,
+        info.ftLastWriteTime.dwHighDateTime,info.ftLastWriteTime.dwLowDateTime,info.nFileSizeHigh,info.nFileSizeLow}};
+}
+void Destination::verify() const {
+    const Destination next(path);
+    if (resolved!=next.resolved || revision!=next.revision)
+        throw Error("操作期间目标文件已更改。为保留外部修改，请重新选择文件名。");
+}
+void Destination::write(std::string_view bytes, const std::function<void()>& extraCheck) const {
+    if (path.empty()) throw Error("请先选择保存位置。");
+    atomicWrite(resolved,bytes,revision.has_value(),[&] {
+        if (extraCheck) extraCheck();
+        verify();
+    });
+}
 // Stage and flush in the destination directory. Never truncate a user's original on failure.
 void atomicWrite(const Path& file, std::string_view bytes, bool replace, const std::function<void()>& beforeCommit) {
     const auto dest = actual(file);

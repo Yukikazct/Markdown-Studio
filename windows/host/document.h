@@ -29,6 +29,7 @@ struct Document {
     bool changedOnDisk() const;
     std::string name() const;
     Json info() const;
-    void save(const std::string& expected, std::string_view text, const Path& dest, bool force = false, bool asUtf8 = false);
+    void save(const std::string& expected, std::string_view text, const Path& dest, bool force = false,
+              bool asUtf8 = false, const Destination* chosen = nullptr);
 };
 } // namespace studio

@@ -50,3 +50,32 @@ dialog footer {background:var(--sidebar);border-top:1px solid var(--line)}
 @media(forced-colors:active) {
   .tree-row.active {outline:1px solid Highlight}
 }
+
+/* History, disk changes and recovery use a read-only Markdown comparison. */
+#diskChange {color:var(--key);background:var(--tint);font-weight:600}
+#modal.revisions {width:860px}
+.revision-grid {display:grid;grid-template-columns:minmax(154px,27%) minmax(0,1fr);height:min(456px,49vh);border:1px solid var(--hairline);border-radius:6px;overflow:hidden}
+.revision-list {overflow:auto;background:var(--sidebar);border-right:1px solid var(--hairline);padding:6px}
+.revision-list button {display:block;width:100%;text-align:left;min-height:54px;padding:7px 10px}
+.revision-list button[aria-current] {background:var(--tint);color:var(--key)}
+.revision-list strong,.revision-list span {display:block;text-overflow:ellipsis;white-space:nowrap;overflow:hidden;font-size:12px}
+.revision-list span {margin-top:2px;color:var(--muted)}
+.revision-pane {min-height:0;display:flex;flex-direction:column}
+.revision-tabs {display:flex;gap:5px;padding:10px 12px 0}
+.revision-tabs button {padding:0 10px}
+.revision-tabs [aria-pressed=true] {background:var(--tint);color:var(--key)}
+.revision-info {font-size:12px;color:var(--muted);padding:8px 16px;border-bottom:1px solid var(--line)}
+.revision-view {flex:1;white-space:pre-wrap;overflow-wrap:anywhere;overflow:auto;padding:13px 16px;user-select:text;font:13px/1.75 var(--mono)}
+.revision-view.changes {padding-inline:0}
+.revision-view div {padding:2px 12px 2px 29px;position:relative}
+.revision-view div::before {position:absolute;left:10px;font-weight:600}
+.revision-view .added {background:#27b07920}
+.revision-view .added::before {content:'+'}
+.revision-view .removed {background:#de475b1c}
+.revision-view .removed::before {content:'−'}
+.revision-actions {display:flex;align-items:center;justify-content:space-between;gap:8px;padding:14px 0 5px}
+.revision-actions span {font-size:12px;color:var(--muted)}
+@media(max-height:480px) {
+  .revision-grid {height:42vh}
+  .revision-actions {padding-top:6px}
+}

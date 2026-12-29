@@ -24,6 +24,7 @@ const std::map<std::string,Group>& menus() {
             {L"保存","save","Ctrl+S",nullptr,true},{L"另存为…","saveAs","Ctrl+Shift+S",nullptr,true},
             {L"自动保存已命名文稿","nativeAutoSave","",nullptr,true},
             {L"另存为 UTF-8 副本…","saveUtf8","",nullptr,true},{L"从磁盘重新载入","reloadFile","",nullptr,true},
+            {L"与磁盘上的文件比较…","compareDisk"},
             {L"恢复草稿…","recover","",nullptr,true},{L"浏览历史版本…","versions","",nullptr,true},
             {L"在文件资源管理器中显示","reveal","Ctrl+Shift+R",nullptr,true},{},
             {L"导出",">exportMenu"},{L"打印…","print","Ctrl+P"},{L"偏好设置…","settings","Ctrl+,"},{},
@@ -220,7 +221,7 @@ void Frame::popup(std::string name, POINT point, int index, Json info) {
                 bool enabled=(a!="reopen" || !app->closed.empty()) &&
                     (!native || active->mode!="preview" || (!PlainEditor::supports(a) && a!="undo" && a!="redo" &&
                     a!="cut" && a!="paste" && a!="pastePlain")) &&
-                    ((a!="reveal" && a!="reloadFile" && a!="versions") || !active->doc.file.empty());
+                    ((a!="reveal" && a!="reloadFile" && a!="versions" && a!="compareDisk") || !active->doc.file.empty());
                 add(target,title,{a,item.param},checked,enabled);
             }
         }
@@ -256,7 +257,7 @@ void Frame::invoke(Command cmd) {
             select(tabs.at(target));return;
         }
         if (key=="recent") {app->open(shared_from_this(),pathOf(value));return;}
-        if (key=="clearRecent") {app->store.recent.clear();app->store.write();return;}
+        if (key=="clearRecent") {tab->request(key,nullptr);return;}
         if (key=="reference") {openUrl(hwnd,"https://commonmark.org/help/");return;}
         if (key=="openEncoded" || key=="nativeWindow" || key=="newWindow" || key=="new" || key=="newTab" ||
             key=="open" || key=="reopen" || key=="folder" || key=="about" || key=="manual" || key=="example" || key=="reveal") {

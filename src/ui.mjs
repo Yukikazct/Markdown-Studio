@@ -72,6 +72,7 @@ export function dialog(title,content,options={}) {
   $('accept').textContent=options.ok || '确定';
   body.innerHTML=content;
   modal.classList.toggle('wide',!!options.wide);
+  if (options.style) modal.classList.add(options.style);
   fillIcons(body);
   modal.returnValue='';
   modal.showModal();
@@ -92,6 +93,8 @@ export function dialog(title,content,options={}) {
     modal.addEventListener('close',()=>{
       form.removeEventListener('submit',submit);form.removeEventListener('keydown',enter);
       const result=modal.returnValue==='ok'?Object.fromEntries(new FormData(form)):null;
+      if (options.style) modal.classList.remove(options.style);
+      options.cleanup?.();
       body.replaceChildren();resolve(result);
     },{once:true});
     options.init?.(body,modal);

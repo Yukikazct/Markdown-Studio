@@ -88,6 +88,15 @@ bool inside(const Path& root, const Path& target);
 bool reparse(const Path& file);
 Bytes readAll(HANDLE file, size_t limit);
 Bytes readFile(const Path& file, size_t limit = 256*MiB);
+// Capture the user's chosen target before rendering, copying images or showing
+// another prompt. A changed, moved or newly created target cancels the write.
+struct Destination {
+    Path path, resolved;
+    std::optional<std::array<DWORD,7>> revision;
+    explicit Destination(const Path& file);
+    void verify() const;
+    void write(std::string_view bytes, const std::function<void()>& extraCheck = {}) const;
+};
 void atomicWrite(const Path& file, std::string_view bytes, bool replace = true,
                  const std::function<void()>& beforeCommit = {});
 std::string safeFilename(std::string_view title);

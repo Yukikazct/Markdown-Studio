@@ -9,6 +9,29 @@ Json Tab::request(const std::string& name, const Json& value) {
     if (name=="list") return listFiles(root,value.is_string()?pathOf(value):root);
     if (name=="drafts") return app->store.drafts(app->active());
     if (name=="versions") return app->store.versions(doc.file);
+    if (name=="versionText") return app->store.version(doc.file,value.get<std::string>());
+    if (name=="draftText") {
+        auto key=value.get<std::string>();
+        if (app->active().contains(key)) throw Error("这份文稿已打开。");
+        return app->store.draft(key).at("text");
+    }
+    if (name=="diskText") {
+        if (doc.file.empty() || value!=doc.key) throw Error("当前文稿已切换或尚未保存。");
+        if (!fs::exists(doc.file)) return nullptr;
+        return Document::open(doc.file,doc.base.encoding).base.body;
+    }
+    if (name=="clearRecent") {
+        app->store.clearRecent();
+        app->closed.clear();
+        app->refresh();
+        return true;
+    }
+    if (name=="recent") {
+        Json result=Json::array();
+        if (app->store.prefs.value("rememberRecent",true))
+            for (const auto& file:app->store.recent) result.push_back(pathString(file));
+        return result;
+    }
     if (name=="new" || name=="newTab") frame->add(Document::untitled(),root);
     else if (name=="newWindow" || name=="nativeWindow") {
         auto other=app->newWindow(name=="nativeWindow" || frame->plain);
@@ -55,7 +78,13 @@ Json Tab::request(const std::string& name, const Json& value) {
         auto files=pickFiles(owner(),false,true);
         if (!files.empty()) return insertImage(doc.file,files.front());
     } else if (name=="link") link(value.get<std::string>());
-    else if (name=="prefs") app->preferences(*this,value);
+    else if (name=="prefs") {
+        app->preferences(*this,value);
+        if (value.contains("rememberRecent") && !value.value("rememberRecent",true)) {
+            app->closed.clear();
+            app->refresh();
+        }
+    }
     else if (name=="readVersion") {
         auto text=app->store.version(doc.file,value.get<std::string>());
         frame->add(Document::untitled(text,doc.name()+" · 历史副本",true),root);

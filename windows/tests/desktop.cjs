@@ -232,6 +232,14 @@ async function typing() {
     assert.match(JSON.parse(fs.readFileSync(draft,'utf8')).text,/保留草稿内容/);
     assert.equal(normalized(tmp.empty),base);
     fs.writeFileSync(tmp.empty,'外部修改');
+    await action('activated');
+    await p.locator('#diskChange').click();
+    await p.waitForSelector('.revision-view .added');
+    assert.equal(await p.locator('.revision-view .removed').first().textContent(),'外部修改');
+    await p.locator('.revision-tabs .before').click();
+    assert.equal(await p.locator('.revision-view').textContent(),'外部修改');
+    await p.keyboard.press('Escape');
+    assert.match(await snapshot(),/保留草稿内容/);
     const conflict=await p.evaluate(()=>window.markdownStudio.request('save',{...window.studioSaveData(),automatic:true}));
     assert(conflict.value.conflict);
     answer(tmp,1);
@@ -244,7 +252,15 @@ async function typing() {
     await until(()=>!fs.existsSync(draft),'discard draft after save');
     const versions=await request('versions');
     assert.equal(versions.length,2);
-    const old=await newPage(ctx,()=>request('readVersion',versions[0].id));
+    await assert.rejects(()=>request('versionText','../preferences'));
+    await action('versions');
+    await p.waitForSelector('.revision-view .added');
+    await p.locator('.revision-list button').last().click();
+    await p.waitForFunction(()=>document.querySelector('.revision-info')?.textContent.includes('删除 0 行'));
+    await t.shot('revisions');
+    await p.locator('.revision-list button').first().click();
+    await p.waitForSelector('.revision-view .removed');
+    const old=await newPage(ctx,()=>p.locator('.open-copy').click());
     assert.equal(await snapshot(old),'外部修改');
     answer(tmp,1);
     await request('close',null,old).catch(()=>{});
@@ -278,7 +294,9 @@ async function recovery() {
     const base=normalized(tmp.file);
     const get=()=>newPage(ctx,()=>request('restore',tmp.key));
     assert.equal((await request('drafts')).length,1);
-    const first=await get();
+    await action('recover');
+    await t.page.waitForFunction(()=>document.querySelector('.revision-view')?.textContent.includes('未完成的段落'));
+    const first=await newPage(ctx,()=>t.page.locator('.open-copy').click());
     assert.equal(await snapshot(first),tmp.restored);
     assert.deepEqual(await request('drafts'),[]);
     answer(tmp,1);
@@ -298,7 +316,47 @@ async function recovery() {
     await until(()=>normalized(output).endsWith('，已续写。'),'autosave after recovery');
     assert.deepEqual(await request('drafts'),[]);
     assert.equal(normalized(tmp.file),base);
+    await action('settings',null,restored);
+    await restored.locator('[name="rememberRecent"]').uncheck();
+    await restored.locator('#accept').click();
+    await until(async()=>!(await request('recent',null,restored)).length,'clear private history');
+    assert.equal(normalized(tmp.file),base);
   });
+}
+async function crash() {
+  const tmp=fixture();
+  let app;
+  try {
+    fs.writeFileSync(tmp.file,'# 已保存的初稿\r\n\r\n不应改变');
+    const config=path.join(tmp.profile,'preferences.json');
+    fs.writeFileSync(config,'{"prefs":{"theme":23,"remote":"true","autoSave":"true","size":-1},"recent":[false]}');
+    app=await launch(testHost,tmp,[tmp.file]);
+    assert(fs.readdirSync(tmp.profile).some(name=>name.startsWith('preferences-damaged-')));
+    await app.page.locator('.cm-content').focus();
+    await app.page.keyboard.press('Control+End');
+    await app.page.keyboard.insertText('\n\n断电前的最后一段 📝');
+    const text=await app.snapshot();
+    await app.page.waitForFunction(()=>document.querySelector('#saveStatus').textContent==='已暂存草稿');
+    app.child.kill();
+    await app.cleanup();
+    app=null;
+    assert.equal(normalized(tmp.file),'# 已保存的初稿\n\n不应改变');
+    app=await launch(testHost,tmp,[tmp.file]);
+    const rows=await app.request('drafts');
+    assert.equal(rows.length,1);
+    assert.equal(await app.request('draftText',rows[0].id),text);
+    const copy=await newPage(app.ctx,()=>app.request('restore',rows[0].id));
+    assert.equal(await app.snapshot(copy),text);
+    await app.action('save',null,copy);
+    await until(()=>fs.existsSync(exported(tmp,'md')),'save after unexpected termination');
+    assert.equal(normalized(exported(tmp,'md')),text);
+    assert.equal(normalized(tmp.file),'# 已保存的初稿\n\n不应改变');
+    assert.deepEqual(app.errors,[]);
+    console.log('✓ Hard process exit • damaged preferences, acknowledged draft, restart and restore');
+  } finally {
+    if (app) await app.cleanup();
+    await tmp.clear();
+  }
 }
 async function clipboard() {
   await suite('Paste • rich text, embedded image bytes and safe remote defaults',testHost,tmp=>{
@@ -398,7 +456,7 @@ async function book() {
     assert.equal(fs.readFileSync(path.join(tmp.profile,'native.done'),'utf8'),'ok');
     fs.copyFileSync(path.join(tmp.profile,'native.bmp'),path.join(results,'native.bmp'));
   });
-  const cases={smoke,standalone,native,academic,typing,recovery,clipboard,encoding,book};
+  const cases={smoke,standalone,native,academic,typing,recovery,crash,clipboard,encoding,book};
   for (const [name,fn] of Object.entries(cases))
     if (!process.env.STUDIO_CASE || process.env.STUDIO_CASE.split(',').includes(name)) await fn();
 })().catch(error=>{console.error(error);process.exitCode=1;});

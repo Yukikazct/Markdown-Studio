@@ -117,7 +117,7 @@ void Frame::select(TabPtr tab, bool bring) {
     if (tab->ready && old!=active) tab->send("activated");
 }
 void Frame::forget(const TabPtr& tab) {
-    if (!tab->doc.file.empty()) {
+    if (!tab->doc.file.empty() && app->store.prefs.value("rememberRecent",true)) {
         app->closed.push_front(tab->doc.file);
         if (app->closed.size()>20) app->closed.pop_back();
     }

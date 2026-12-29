@@ -129,6 +129,7 @@ struct Frame : std::enable_shared_from_this<Frame> {
 struct Tab : std::enable_shared_from_this<Tab> {
     std::weak_ptr<Frame> parent;
     Document doc;
+    Handle draftLease, recoveryLease;
     Path root;
     bool ready=false, welcome=false, busy=false, modal=false, field=false, side=true, dead=false;
     int startLine=0;

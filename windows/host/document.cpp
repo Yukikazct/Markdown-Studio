@@ -202,9 +202,12 @@ Json Document::info() const {
     return {{"id",key},{"path",file.empty()?Json(nullptr):Json(pathString(file))},{"name",name()},
             {"encoding",base.label()},{"eol",base.lineLabel()},{"recovery",recovery}};
 }
-void Document::save(const std::string& expected, std::string_view text, const Path& dest, bool force, bool asUtf8) {
+void Document::save(const std::string& expected, std::string_view text, const Path& dest, bool force, bool asUtf8,
+                    const Destination* chosen) {
     if (expected!=key) throw Error("文稿已切换，已停止保存。");
     if (dest.empty()) throw Error("请先选择保存位置。");
+    const Destination target=chosen?*chosen:Destination(dest);
+    if (target.path!=dest) throw Error("文件名已更改，请重新保存。");
     const bool same=samePath(file,dest);
     auto guard=[&] {
         if (same && !force && changedOnDisk()) throw Error("文件已被其他程序修改或移走，请重新保存或另存为。");
@@ -213,7 +216,7 @@ void Document::save(const std::string& expected, std::string_view text, const Pa
     auto data=text==base.body && !asUtf8 ? bytes : base.encode(text,asUtf8);
     auto next=decode(data,asUtf8?"utf8":base.encoding);
     if (text!=next.body) throw Error("编码转换将改变正文，已停止保存。");
-    if (!same || force || data!=bytes) atomicWrite(dest,data,true,guard);
+    if (!same || force || data!=bytes) target.write(data,guard);
     file=fs::absolute(dest).lexically_normal();
     bytes=std::move(data);
     base=std::move(next);

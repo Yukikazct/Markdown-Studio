@@ -12,6 +12,8 @@ bool Tab::active() const {
 void Tab::initialize() {
     auto frame=parent.lock();
     if (!frame) return;
+    app->store.hold(draftLease,doc.key);
+    app->store.hold(recoveryLease,doc.recoveredFrom);
     if (frame->plain) {
         plain=std::make_shared<PlainEditor>(shared_from_this());
         plain->create();
@@ -20,6 +22,8 @@ void Tab::initialize() {
 }
 void Tab::dispose() {
     dead=true;
+    draftLease.reset();
+    recoveryLease.reset();
     if (searchStop) *searchStop=true;
     exporting.reset();
     plain.reset();
@@ -38,6 +42,8 @@ void Tab::fallback(std::string message) {
             copy.recoveredFrom=doc.key;
             copy.recoveredAt=saved.at("date").get<int64_t>();
             doc=std::move(copy);
+            recoveryLease.reset(std::exchange(draftLease.value,INVALID_HANDLE_VALUE));
+            app->store.hold(draftLease,doc.key);
             message+=" 已载入最近的恢复草稿。";
         } catch (...) { message+=" 没有可用的恢复草稿，已载入最后一次保存的内容。"; }
     }
@@ -63,6 +69,8 @@ void Tab::focus() {
 }
 void Tab::setDocument(Document next, Path newRoot, int line, std::string jump) {
     if (searchStop) *searchStop=true;
+    app->store.hold(draftLease,next.key);
+    app->store.hold(recoveryLease,next.recoveredFrom);
     doc=std::move(next);
     if (!newRoot.empty()) root=std::move(newRoot);
     startLine=line; anchor=std::move(jump);
@@ -126,15 +134,17 @@ void Tab::receive(Json msg, std::vector<Path> drops) {
             return;
         }
         if (key=="dirty" || key=="draft") {
-            if (value.at("id")!=doc.key) return;
+            if (value.at("id")!=doc.key) {reply(seq,false);return;}
             if (key=="dirty") dirty(value.value("status",true));
             else if (doc.dirty) saveDraft(value.at("text").get_ref<const std::string&>());
+            if (seq) reply(seq,doc.dirty);
             return;
         }
         if (key=="initial") {
             loadedKey=doc.key;
             auto data=payload();
             if (app->tabs().size()==1) data["drafts"]=app->store.drafts(app->active()).size();
+            data["repairedPrefs"]=std::exchange(app->store.repaired,false);
             reply(seq,std::move(data));
             return;
         }
@@ -183,9 +193,11 @@ Json Tab::save(const Json& data) {
     auto& text=data.at("text").get_ref<const std::string&>();
     bool automatic=data.value("automatic",false),saveAs=data.value("saveAs",false),asUtf8=data.value("asUtf8",false);
     auto dest=doc.file;
+    std::optional<Destination> target;
     bool force=false;
     if (automatic && (dest.empty() || doc.changedOnDisk())) return Json{{"canceled",true},{"conflict",!dest.empty()}};
     if (!dest.empty() && !saveAs && doc.changedOnDisk()) {
+        target.emplace(dest);
         auto answer=ask(owner(),"“"+doc.name()+"”在磁盘上已更改或移走。","直接覆盖会丢失外部修改。另存可保留两份文稿。",
                         {L"另存为…",L"取消",L"仍然覆盖"},0,1);
         if (answer==1) return canceled;
@@ -194,10 +206,12 @@ Json Tab::save(const Json& data) {
     if (saveAs || dest.empty()) {
         dest=chooseSave(owner(),suggestedName(doc,root,text,asUtf8));
         if (dest.empty()) return canceled;
+        target.emplace(dest);
         if (asUtf8 && samePath(doc.file,dest)) throw Error("请为 UTF-8 副本选择其他文件名。");
     }
     if (dead || data.at("id")!=doc.key) return canceled;
     if (app->find(dest,this)) throw Error("该文件已在其他标签页中打开。");
+    if (!target) target.emplace(dest);
     const auto old=doc.file;
     const bool same=samePath(old,dest);
     std::string output=text;
@@ -220,12 +234,13 @@ Json Tab::save(const Json& data) {
             lastVersion=now();
         } catch (...) {historyWarning=true;}
     }
-    doc.save(data.at("id").get_ref<const std::string&>(),output,dest,force,asUtf8);
+    doc.save(data.at("id").get_ref<const std::string&>(),output,dest,force,asUtf8,&*target);
     if (migrate) copy.commit();
     welcome=false;
     if (root.empty() || !inside(root,dest)) root=dest.parent_path();
     app->store.discard(doc);
     app->store.finishRecovery(doc);
+    if (doc.recoveredFrom.empty()) recoveryLease.reset();
     if (!same) app->remember(dest);
     auto saved=doc.info();
     saved["root"]=pathString(root);
@@ -270,10 +285,11 @@ void Tab::reopen(const std::string& encoding, bool reload) {
                     auto dest=chooseSave(self->owner(),suggestedName(current,self->root,text,true));
                     if (dest.empty()) return;
                     if (app->find(dest)) throw Error("请选择其他文件名。");
+                    const Destination chosen(dest);
                     auto detached=current;
                     ImageCopy copy;
                     auto output=copy.prepare(self->root,current.file,dest,text,data.at("images"));
-                    detached.save(detached.key,output,dest,false,true);
+                    detached.save(detached.key,output,dest,false,true,&chosen);
                     copy.commit();
                 }
             }

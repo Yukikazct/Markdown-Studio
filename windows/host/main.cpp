@@ -187,11 +187,9 @@ void App::updateTheme() {
     for (auto& t:tabs()) t->send("nativeTheme",systemDark);
 }
 void App::preferences(Tab& owner, const Json& data) {
-    if (!data.is_object()) throw Error("设置格式无效。");
-    store.prefs.update(data);
+    store.change(data);
     if (data.contains("theme")) for (auto& win:windows) win->themeChanged();
     for (auto& t:tabs()) if (t.get()!=&owner) t->send("preferences",data);
-    store.write();
 }
 void App::start() {
 #ifdef STUDIO_NATIVE_ONLY
@@ -302,6 +300,7 @@ void App::example(FramePtr frame) {
     open(frame,file);
 }
 void App::remember(const Path& file) {
+    if (!store.prefs.value("rememberRecent",true)) return;
     if (!isolated) SHAddToRecentDocs(SHARD_PATHW,file.c_str());
     try {store.addRecent(file);} catch (...) { /* Saving a document must not depend on keeping recents. */ }
 }

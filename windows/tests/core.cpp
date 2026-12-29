@@ -93,6 +93,18 @@ void protections(const Path& dir) {
     for (auto& entry:fs::directory_iterator(dir)) VERIFY(entry.path().extension()!=L".tmp");
     VERIFY(safeFilename("x/y?")=="x-y-");
     VERIFY(safeFilename("con")=="_con");
+    Destination chosen(file);
+    atomicWrite(file,"另一个程序的修改");
+    rejects([&]{ chosen.write("禁止覆盖"); });
+    VERIFY(readFile(file)=="另一个程序的修改");
+    Destination fresh(second);
+    atomicWrite(second,"同名文件");
+    rejects([&]{ fresh.write("禁止覆盖"); });
+    VERIFY(readFile(second)=="同名文件");
+    Destination moved(second);
+    fs::remove(second);
+    rejects([&]{ moved.write("禁止恢复"); });
+    VERIFY(!fs::exists(second));
     VERIFY(fromBase64(base64("a\0bc"sv))=="a\0bc"sv);
     VERIFY(wide(utf8(L"汉字 💡"))==L"汉字 💡");
 }
@@ -122,6 +134,61 @@ void history(const Path& dir) {
     storage.addRecent(path);
     Storage restored(storage.folder);
     VERIFY(restored.prefs.at("theme")=="paper" && restored.recent==storage.recent);
+}
+void settings(const Path& dir) {
+    const auto folder=dir/L"双进程",file=folder/L"preferences.json";
+    fs::create_directory(folder);
+    atomicWrite(file,"{broken config");
+    Storage a(folder);
+    VERIFY(a.repaired && a.prefs.empty() && !a.placement.is_object());
+    a.change(Json{{"mode","writing"},{"size",16}});
+    bool backup=false;
+    for (const auto& entry:fs::directory_iterator(folder))
+        if (entry.path()!=file && readFile(entry.path())=="{broken config") backup=true;
+    VERIFY(backup);
+    auto damaged=Json::parse(R"({
+        "prefs":{"remote":"true","autoSave":1,"theme":7,"nativeSize":0,"size":10000,
+                 "leading":1.5,"mode":"bad","versions":false,"unknown":"value"},
+        "recent":[false,"relative.md","x\u0000y"],
+        "placement":{"x":false,"width":1e12,"maximized":"yes"}
+    })");
+    damaged["recent"].push_back(pathString(dir/L"一.md"));
+    atomicWrite(file,damaged.dump());
+    Storage b(folder);
+    VERIFY(b.repaired && b.recent.size()==1 && b.placement.is_null());
+    VERIFY(b.prefs.size()==2 && b.prefs["versions"]==false && b.prefs["leading"]==1.5);
+    rejects([&]{b.change(Json{{"theme","dark"},{"remote",1}});});
+    VERIFY(!b.prefs.contains("theme"));
+    b.change(Json{{"theme","light"}});
+    Storage native(folder);
+    Storage full(folder);
+    VERIFY(!native.repaired);
+    native.change(Json{{"nativeSize",19}});
+    full.change(Json{{"theme","dark"}});
+    native.addRecent(dir/L"新.md");
+    full.addRecent(dir/L"新二.md");
+    Storage merged(folder);
+    VERIFY(merged.prefs["nativeSize"]==19 && merged.prefs["theme"]=="dark");
+    VERIFY(merged.recent.size()==3 && merged.recent.front()==dir/L"新二.md");
+    merged.clearRecent();
+    native.write();
+    VERIFY(Storage(folder).recent.empty());
+    native.change(Json{{"rememberRecent",false}});
+    full.addRecent(dir/L"保密.md");
+    VERIFY(Storage(folder).recent.empty());
+    Document d=Document::untitled();
+    native.storeDraft(d,"活动文稿");
+    {
+        Handle held,other;
+        native.hold(held,d.key);
+        VERIFY(full.drafts({}).empty());
+        rejects([&]{full.hold(other,d.key);});
+    }
+    VERIFY(full.drafts({}).size()==1);
+    auto draft=folder/L"Recovery"/(d.key+".json");
+    atomicWrite(draft,Json{{"name",123},{"text","damaged"},{"date",now()}}.dump());
+    VERIFY(full.drafts({}).empty());
+    rejects([&]{full.draft(d.key);});
 }
 void folders(const Path& dir) {
     auto root=dir/L"文稿目录";
@@ -216,6 +283,7 @@ int main() {
         encodings(dir);
         protections(dir);
         history(dir);
+        settings(dir);
         folders(dir);
         images(dir);
         preview();
