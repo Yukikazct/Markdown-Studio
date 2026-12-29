@@ -2,7 +2,6 @@
 const fs=require('node:fs');
 const os=require('node:os');
 const path=require('node:path');
-const net=require('node:net');
 const {spawn}=require('node:child_process');
 const {once}=require('node:events');
 const {setTimeout:delay}=require('node:timers/promises');
@@ -35,25 +34,16 @@ function fixture() {
       }
     }};
 }
-// Some hosted runtimes expose CDP without writing a DevToolsActivePort file
-// to the requested WebView2 profile. Use a separate ephemeral loopback port
-// for each test instance, confined to this process's child environment.
-async function localPort() {
-  const server=net.createServer();
-  server.listen(0,'127.0.0.1');
-  await once(server,'listening');
-  const {port}=server.address();
-  await new Promise(resolve=>server.close(resolve));
-  return port;
-}
 async function launch(exe,tmp,files=[]) {
   const errors=[], start=performance.now();
   const args=['--user-data-dir='+tmp.profile,...files];
   const hosted=process.env.GITHUB_ACTIONS==='true';
-  const port=hosted?await localPort():0;
-  const extra=hosted?' --disable-gpu --enable-logging --log-file="'+path.join(tmp.profile,'webview.log')+'"':'';
-  const child=spawn(exe,args,{stdio:'ignore',windowsHide:true,env:{...process.env,
-    WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS:'--remote-debugging-port='+port+' --disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows'+extra}});
+  const env={...process.env};
+  // StudioIntegration has its own fixed test-only arguments. A non-elevated
+  // release build can also be tested through the documented environment flag.
+  if (path.basename(exe)==='StudioIntegration.exe') delete env.WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS;
+  else env.WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS='--remote-debugging-port=0 --disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows';
+  const child=spawn(exe,args,{stdio:'ignore',windowsHide:true,env});
   const exit=once(child,'exit');
   let browser,ctx,phase='waiting for profile';
   async function cleanup() {
@@ -67,12 +57,12 @@ async function launch(exe,tmp,files=[]) {
     const before=await until(async()=>{
       if (child.exitCode!==null) throw Error('Application exited early: '+child.exitCode);
       if (fs.existsSync(path.join(tmp.profile,'alert.txt'))) throw Error('Native startup dialog');
-      if (!port && !fs.existsSync(portFile)) {
+      if (!fs.existsSync(portFile)) {
         if (fs.existsSync(path.dirname(portFile))) phase='waiting for browser port';
         else if (fs.existsSync(path.join(tmp.profile,'WebView2'))) phase='waiting for EBWebView';
         return;
       }
-      const active=port||Number(fs.readFileSync(portFile,'utf8').split('\n')[0]);
+      const active=Number(fs.readFileSync(portFile,'utf8').split('\n')[0]);
       if (!(active>0)) return;
       const endpoint='http://127.0.0.1:'+active;
       phase='waiting for local browser response';
@@ -135,11 +125,6 @@ async function launch(exe,tmp,files=[]) {
     if (hosted) {
       const cache=path.join(tmp.profile,'WebView2','EBWebView');
       console.error('Created browser profile files:',fs.existsSync(cache)?fs.readdirSync(cache).length:0);
-    }
-    const log=path.join(tmp.profile,'webview.log');
-    if (hosted && fs.existsSync(log)) {
-      const lines=fs.readFileSync(log,'utf8').split(/\r?\n/);
-      console.error(lines.filter(s=>/ERROR:|FATAL:/.test(s)).slice(-10).map(s=>s.slice(0,220)).join('\n'));
     }
     await cleanup();throw e;
   }

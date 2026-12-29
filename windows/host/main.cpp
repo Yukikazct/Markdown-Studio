@@ -199,7 +199,17 @@ void App::start() {
     SetTimer(dispatcher,LoadTimer,20000,nullptr);
     auto options=Microsoft::WRL::Make<CoreWebView2EnvironmentOptions>();
     options->put_Language(L"zh-CN");
-    options->put_AdditionalBrowserArguments(L"--disable-background-networking --autoplay-policy=user-gesture-required");
+    constexpr auto flags=L"--disable-background-networking --autoplay-policy=user-gesture-required";
+#ifdef STUDIO_INTEGRATION
+    // Elevated WebView2 hosts ignore browser flags from environment variables.
+    // Only this test binary sets up a debugging endpoint itself.
+    if (!isolated || !fs::exists(store.folder/L"test-only")) throw Error("Missing isolated test profile.");
+    const auto testFlags=std::wstring(flags)+L" --remote-debugging-port=0 --disable-background-timer-throttling"
+        L" --disable-renderer-backgrounding --disable-backgrounding-occluded-windows";
+    options->put_AdditionalBrowserArguments(testFlags.c_str());
+#else
+    options->put_AdditionalBrowserArguments(flags);
+#endif
     auto result=CreateCoreWebView2EnvironmentWithOptions(nullptr,(store.folder/L"WebView2").c_str(),options.Get(),
         Callback<ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler>(
         [](HRESULT hr,ICoreWebView2Environment* env)->HRESULT {

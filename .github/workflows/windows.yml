@@ -69,8 +69,11 @@ jobs:
           }
           if (-not $runtime) { throw 'No WebView2 runtime executable was installed.' }
           Write-Host "WebView2 runtime $($runtime.Directory.Name)"
-          Write-Host "Windows session $([System.Diagnostics.Process]::GetCurrentProcess().SessionId)"
-          "WEBVIEW2_BROWSER_EXECUTABLE_FOLDER=$($runtime.DirectoryName)" >> $env:GITHUB_ENV
+          $principal = [Security.Principal.WindowsPrincipal]::new([Security.Principal.WindowsIdentity]::GetCurrent())
+          if ($principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+            Write-Host 'Elevated runner. Use the isolated integration host for browser interaction and verify both release executables directly.'
+            "STUDIO_ELEVATED_TESTS=1" >> $env:GITHUB_ENV
+          }
       - name: Build and test Win32 applications, ZIP and sandboxed NSIS lifecycle
         run: |
           $env:STUDIO_7Z = (Get-Command 7z.exe -ErrorAction Stop).Source

@@ -45,5 +45,6 @@ add_executable(StudioTests tests/core.cpp)
 target_link_libraries(StudioTests PRIVATE StudioCore)
 add_test(NAME StudioCore COMMAND StudioTests)
 # Only the integration host links the temporary, deterministic file-dialog provider.
-add_executable(StudioIntegration WIN32 tests/prompts.cpp tests/native.cpp build/assets.rc app.manifest)
-target_link_libraries(StudioIntegration PRIVATE StudioHost StudioMain "${loader}")
+add_executable(StudioIntegration WIN32 host/main.cpp tests/prompts.cpp tests/native.cpp build/assets.rc app.manifest)
+target_compile_definitions(StudioIntegration PRIVATE STUDIO_INTEGRATION)
+target_link_libraries(StudioIntegration PRIVATE StudioHost "${loader}")

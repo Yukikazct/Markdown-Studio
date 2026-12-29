@@ -113,6 +113,7 @@ npm run dist:win
 
 - `npm run start:win` 构建并启动应用。Visual Studio 解决方案和可执行文件位于 `windows/build/x64`，主程序在其 `Release` 目录。
 - `test:win` 包括 C++ 单元测试、正式版启动测试和隔离的桌面交互测试。桌面测试需要图形会话和 WebView2。已安装 Pandoc 时还会验证 EPUB、ODT 和 LaTeX。测试使用临时文稿和独立配置目录。
+- 建议使用普通权限终端。若测试机以管理员权限运行，WebView2 会忽略通过环境变量指定的调试参数。此时请在测试前设置 `$env:STUDIO_ELEVATED_TESTS='1'`。交互测试使用单独编译的 `StudioIntegration.exe`，仍会直接验证两个发布程序的启动、文件打开和第二次启动时的文稿转交。免安装包和安装包均不包含这个测试程序。
 - 先执行 `test:win` 或 `dist:win` 生成示例文件。`npm run test:word` 需要 .NET 8 SDK，用 Open XML SDK 校验生成的四份 Word 样稿。仅在安装 Word 的测试机上，可额外执行 `dotnet run --project windows/tests/word -c Release -- --word tests/results/windows/advanced.docx` 自动打开生成的样稿并渲染为 PDF。
 - `npm run demo:win` 从真实测试样稿生成独立离线 HTML。`npm run test:demo` 在 Edge 中断网测试。设置 `STUDIO_BROWSER=chrome` 可换用 Chrome。
 - `dist:win` 重新构建并执行 Windows 测试，再生成 `dist/版本号/windows` 下的两个程序、免安装 ZIP、当前用户安装包和 SHA-256 清单。测试用程序不会打包。

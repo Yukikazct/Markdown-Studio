@@ -9,6 +9,7 @@ const {makeBook}=require('../../tests/book.cjs');
 const iconv=require('iconv-lite');
 const release=path.resolve(process.argv[2] || 'windows/build/x64/Release/Markdown Studio.exe');
 const testHost=path.resolve(process.argv[3] || path.join(path.dirname(release),'StudioIntegration.exe'));
+const elevated=process.env.STUDIO_ELEVATED_TESTS==='1';
 const answer=(tmp,n)=>fs.writeFileSync(path.join(tmp.profile,'answer.txt'),String(n));
 const exported=(tmp,type)=>path.join(tmp.output,'导出 测试.'+type);
 const expectText=async (p,text)=>p.waitForFunction(s=>window.studioSnapshot().includes(s),text);
@@ -53,7 +54,7 @@ async function suite(name,exe,setup,run) {
   }
 }
 async function smoke() {
-  await suite('Release EXE • onboarding, file dispatch, tabs, safe close',release,()=>[],async(t,tmp)=>{
+  await suite((elevated?'Integration host':'Release EXE')+' • onboarding, file dispatch, tabs, safe close',elevated?testHost:release,()=>[],async(t,tmp)=>{
     const {page:p,ctx,pages,request,snapshot}=t;
     assert.equal(await plainName(p),'开始');
     assert.equal(await p.locator('#startPage [data-template]').count(),8);
@@ -139,10 +140,10 @@ async function templates() {
     assert.equal(await snapshot(p),content);
   });
 }
-async function standalone() {
-  // Exercise the standalone release EXE with an isolated profile, including the
-  // second-launch Windows file handoff. No browser debug port or runtime is used.
-  const exe=path.join(path.dirname(release),'Markdown Studio Native.exe');
+async function handoff(plain) {
+  // Start both actual release EXEs, including on elevated build agents where
+  // WebView2 does not honor environment overrides for browser debugging.
+  const exe=plain?path.join(path.dirname(release),'Markdown Studio Native.exe'):release;
   const tmp=fixture();
   const args=['--user-data-dir='+tmp.profile];
   const child=spawn(exe,[...args,tmp.file],{windowsHide:true,stdio:'ignore'});
@@ -150,16 +151,17 @@ async function standalone() {
   try {
     const prefs=path.join(tmp.profile,'preferences.json');
     const recent=()=>fs.existsSync(prefs)?JSON.parse(fs.readFileSync(prefs,'utf8')).recent:[];
-    await until(()=>recent().length===1,'native application startup');
+    await until(()=>recent().length===1,'application startup',25000);
     const extra=path.join(tmp.files,'第二篇.md');
     fs.writeFileSync(extra,'# Markdown Studio Native\n\n一篇独立文稿。');
     const again=spawnSync(exe,[...args,extra],{windowsHide:true,timeout:9000});
     assert.equal(again.status,0);
-    await until(()=>recent().length===2,'native file handoff');
+    await until(()=>recent().length===2,'second-launch file handoff');
     assert.equal(child.exitCode,null);
-    assert(!fs.existsSync(path.join(tmp.profile,'WebView2')),'Native build created a browser profile');
+    if (plain) assert(!fs.existsSync(path.join(tmp.profile,'WebView2')),'Native build created a browser profile');
+    else assert(fs.existsSync(path.join(tmp.profile,'WebView2','EBWebView')),'Missing full editor browser profile');
     assert.equal(normalized(extra),'# Markdown Studio Native\n\n一篇独立文稿。');
-    console.log('✓ Native release EXE • file handoff without WebView2');
+    console.log(plain?'✓ Native release EXE • file handoff without WebView2':'✓ Full release EXE • WebView2 startup and file handoff');
   } finally {
     if (child.exitCode===null) child.kill();
     await stopped;
@@ -516,7 +518,7 @@ async function book() {
     fs.copyFileSync(path.join(tmp.profile,'native.bmp'),path.join(results,'native.bmp'));
   });
   // The integration host records native startup dialogs without blocking CI.
-  const cases={templates,smoke,standalone,native,academic,...require('./student.cjs').cases(suite,testHost),typing,recovery,crash,clipboard,encoding,book};
+  const cases={templates,smoke,standalone:()=>handoff(true),full:()=>handoff(false),native,academic,...require('./student.cjs').cases(suite,testHost),typing,recovery,crash,clipboard,encoding,book};
   for (const [name,fn] of Object.entries(cases))
     if (!process.env.STUDIO_CASE || process.env.STUDIO_CASE.split(',').includes(name)) await fn();
 })().catch(error=>{console.error(error);process.exitCode=1;});

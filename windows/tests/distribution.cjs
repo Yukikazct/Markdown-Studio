@@ -42,6 +42,8 @@ try {
     if (file!==setup) assert.equal(buffer.readUInt16LE(pe+4),0x8664,'Expected a 64-bit x86 application');
     assert.equal(buffer.readUInt16LE(pe+24+68),2,'Expected Windows GUI subsystem');
     assert(!buffer.includes(Buffer.from('command.json')),'Do not ship the integration test harness');
+    for (const codec of ['utf8','utf16le'])
+      assert(!buffer.includes(Buffer.from('--remote-debugging-port=',codec)),'Do not ship test-only browser options');
     run('powershell.exe',['-NoProfile','-NonInteractive','-Command',
       '$v=(Get-Item -LiteralPath $env:STUDIO_TARGET).VersionInfo; if ($v.ProductVersion -ne $env:STUDIO_EXPECTED -or $v.FileVersion -ne $env:STUDIO_EXPECTED) {throw "Unexpected version $($v.FileVersion)"}'],
       {STUDIO_TARGET:target,STUDIO_EXPECTED:version});
@@ -64,7 +66,8 @@ try {
     assert(fs.statSync(path.join(stage,'NSIS-LICENSE.txt')).size>0);
     console.log('✓ Installer payload, application bytes and license files');
   } else console.log('  7-Zip unavailable, skipping optional NSIS payload extraction.');
-  run(process.execPath,[path.join(__dirname,'desktop.cjs'),path.join(portable,exe)],{STUDIO_CASE:'smoke,standalone'});
+  const cases=process.env.STUDIO_ELEVATED_TESTS==='1'?'full,standalone':'smoke,standalone,full';
+  run(process.execPath,[path.join(__dirname,'desktop.cjs'),path.join(portable,exe)],{STUDIO_CASE:cases});
 } finally {
   fs.rmSync(temp,{recursive:true,force:true,maxRetries:8,retryDelay:250});
 }
