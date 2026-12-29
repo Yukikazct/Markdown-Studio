@@ -112,14 +112,17 @@ export function sidebar({getDocument,pref,jump,place}) {
     $('bookmarks').classList.toggle('selected',onlyStars);
     $('bookmarks').title=onlyStars?'显示全部章节':'只看书签';
   }
-  $('bookmarks').onclick=()=>{onlyStars=!onlyStars;outline.scrollTop=0;paintOutline();};
+  $('bookmarks').onclick=()=>{onlyStars=!onlyStars;outline.scrollTop=0;paintOutline();select(active,true);};
   function select(i,force=false) {
     place.watch(i);
     if (i===active && !force) return;
     active=i;
     if (!visible || tab!=='outline') return;
     outline.querySelector('.active')?.classList.remove('active');
-    if (virtual && !outline.matches(':hover')) {
+    // Hover protects a manually browsed outline from passive tracking.
+    // An explicit chapter jump must reveal its target even under the pointer.
+    const reveal=force||!outline.matches(':hover');
+    if (virtual && reveal) {
       const index=filtered.indexOf(i);
       if (index>=0) {
         const top=index*rowHeight;
@@ -132,7 +135,7 @@ export function sidebar({getDocument,pref,jump,place}) {
     const item=outline.querySelector('[data-index="'+i+'"]');
     if (item) {
       item.classList.add('active');
-      if (!virtual && !outline.matches(':hover')) {
+      if (!virtual && reveal) {
         const y=item.offsetTop-outline.scrollTop-outline.offsetTop;
         if (y<0 || y>outline.clientHeight-rowHeight) item.scrollIntoView({block:'nearest'});
       }

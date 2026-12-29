@@ -220,9 +220,9 @@ function track(selection=false) {
 }
 function goTo(pos,focus=true) {
   const at=Math.max(0,Math.min(view.state.doc.length,pos));
-  const anchor={line:view.state.doc.lineAt(at).number,offset:35};
+  const anchor={line:view.state.doc.lineAt(at).number,offset:mode==='split'||mode==='source'?23:35};
   if (mode==='preview') {position.restore(anchor);return;}
-  view.dispatch({selection:{anchor:at},effects:[...revealAt(view.state,at),EditorView.scrollIntoView(at,{y:'start',yMargin:35})]});
+  view.dispatch({selection:{anchor:at},effects:[...revealAt(view.state,at),EditorView.scrollIntoView(at,{y:'start',yMargin:anchor.offset})]});
   position.restore(anchor);
   if (focus) view.focus();
   track(true);

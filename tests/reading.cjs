@@ -27,6 +27,11 @@ async function run() {
     console.log('排版与大纲',env);
     assert(env.nodes<100 && env.items==='701');
     assert(env.auto && env.value!=='no-autospace');
+    await loc('#outline').hover();
+    await action('jump',{anchor:'第-90-章-城市散步'});
+    await p.waitForFunction(()=>document.querySelector('#chapterName').textContent.includes('第 90 章'));
+    await p.waitForTimeout(320);
+    assert((await loc('#outline .active').allTextContents()).some(text=>text.includes('第 90 章')),'鼠标停在大纲时，明确跳转也应显示高亮标题');
     await action('chapters');
     await loc('.look-up').fill('第 180 章');
     await loc('.look-up').press('Enter');
