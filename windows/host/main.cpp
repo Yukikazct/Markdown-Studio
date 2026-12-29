@@ -223,7 +223,7 @@ void App::launch(bool fallback) {
     files(initial);
     if (frame->tabs.empty()) {
         bool blank=store.prefs.value("startBlank",false);
-        frame->add(blank?Document::untitled():manual(nativeOnly),{},!blank);
+        frame->add(blank?Document::untitled():nativeOnly?manual(true):Document::untitled({},"开始"),{},!blank);
     }
     frame->show();
     if (missingRuntime) {

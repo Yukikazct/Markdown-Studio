@@ -83,6 +83,12 @@ void nativeRoundTrip(const Path& dir) {
     frame->close(tab);
     frame->close(other);
     verify(frame->tabs.size()==1 && frame->active->plain->wraps(),"Restore UI defaults");
+    frame->invoke({"nativeTemplate",1});
+    verify(frame->tabs.size()==2 && frame->active->plain && frame->active->doc.dirty,"Standalone template tab");
+    verify(frame->active->doc.base.body.find("实验目的")!=std::string::npos,"Standalone template contents");
+    atomicWrite(dir/"answer.txt","1");
+    frame->close(frame->active);
+    verify(frame->tabs.size()==1,"Return after discarding template");
     captureFrame(frame,dir/"native.bmp",true);
     frame->close();
     verify(!frame->hwnd,"Native clean exit");

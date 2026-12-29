@@ -51,6 +51,72 @@ dialog footer {background:var(--sidebar);border-top:1px solid var(--line)}
   .tree-row.active {outline:1px solid Highlight}
 }
 
+/* A start tab always contains an empty document. Only an explicit choice
+   creates an editable draft, with all identifying fields left optional. */
+#startPage {overflow:auto;height:100%;background:linear-gradient(158deg,var(--tint) -38%,transparent 38%),var(--paper);padding:0 32px}
+.start-inner {width:min(968px,100%);margin:0 auto;padding:clamp(24px,6.5vh,66px) 0 12px}
+.start-heading,.start-actions,.start-section,.start-foot {display:flex;align-items:center;justify-content:space-between;gap:12px}
+.start-heading h1 {margin:0;font-size:32px;font-weight:650;letter-spacing:-1.2px;color:var(--ink);line-height:1.2}
+.start-heading p {color:var(--muted);font-size:13px;margin:9px 0 0}
+.start-actions {gap:10px}
+.start-actions button,.resume-draft {height:37px;border:1px solid var(--hairline);background:var(--paper);border-radius:6px;font-size:13px;font-weight:500;padding:0 15px;gap:9px}
+.start-actions button:hover {background:var(--hover)}
+.start-actions button:last-child {background:var(--key);color:var(--paper);border-color:var(--key)}
+.start-actions button:last-child:hover,.standard.primary:hover {filter:brightness(.93)}
+.resume-draft {margin:20px 0 0;width:100%;color:var(--key);border-color:transparent;background:var(--tint)}
+.resume-draft span {flex:1;text-align:left}
+.start-section {height:30px;margin:clamp(20px,4vh,38px) 0 12px}
+.start-section h2 {font-size:16px;font-weight:600;margin:0;letter-spacing:.2px}
+.start-section button,.start-foot,.start-foot button {font-size:12px;color:var(--muted)}
+.template-list {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.template-list button {position:relative;height:auto;min-height:126px;align-items:flex-start;flex-direction:column;gap:3px;text-align:left;white-space:normal;padding:17px 17px 15px;border:1px solid var(--hairline);border-radius:9px;background:var(--paper);box-shadow:0 2px 4px #162c5705;--tone:#2967b6;cursor:pointer}
+.template-list button:nth-child(2),.template-list button:nth-child(8) {--tone:#087c70}
+.template-list button:nth-child(3),.template-list button:nth-child(7) {--tone:#7651b1}
+.template-list button:nth-child(4),.template-list button:nth-child(6) {--tone:#ae572d}
+.template-list button:nth-child(6) {--tone:#b74864}
+.template-list button:hover {border-color:color-mix(in srgb,var(--tone) 55%,var(--hairline));box-shadow:0 4px 12px #162c5710}
+.template-icon {display:grid;place-items:center;border-radius:7px;width:36px;height:36px;margin:0 0 6px;background:color-mix(in srgb,var(--tone) 10%,transparent);color:var(--tone)}
+.dark .template-icon {color:color-mix(in srgb,var(--tone) 44%,white);background:color-mix(in srgb,var(--tone) 24%,transparent)}
+.template-list strong {font-size:15px;font-weight:600}
+.template-list button>span:nth-child(3) {color:var(--muted);font-size:12px}
+.template-list button>svg {position:absolute;top:16px;right:15px;color:var(--muted);opacity:0}
+.template-list button:is(:focus-visible,:hover)>svg {opacity:1}
+.start-lower {display:grid;grid-template-columns:2.4fr 1fr;gap:clamp(24px,6vw,76px)}
+.start-lower section {min-width:0}
+.start-tools button,.start-recent button {display:flex;justify-content:flex-start;padding:0 9px;width:100%;gap:12px;height:35px;cursor:pointer}
+.start-tools svg,.start-recent svg {color:var(--muted)}
+.start-tools kbd {margin-left:auto;font:12px var(--interface);color:var(--muted)}
+.start-recent strong,.start-recent span {overflow:hidden;text-overflow:ellipsis;font-weight:400}
+.start-recent span {margin-left:auto;max-width:30%;font-size:12px;color:var(--muted);flex-shrink:0}
+.start-recent .start-empty {height:140px;justify-content:center;flex-direction:column;gap:10px;color:var(--muted);border:1px dashed color-mix(in srgb,var(--hairline) 72%,var(--quiet));border-radius:8px}
+.start-foot {border-top:1px solid var(--hairline);padding:12px 0 0;margin-top:30px;gap:7px}
+.start-foot span {flex:1}
+#modal.template-modal {width:706px}
+.template-form {display:grid;grid-template-columns:1.35fr 1fr;gap:24px;margin:6px 0 10px}
+.template-inputs {display:grid;grid-template-columns:1fr 1fr;gap:9px 12px;margin-bottom:12px}
+#dialogBody .template-inputs label {flex-direction:column;align-items:stretch;gap:6px;padding:0;min-width:0}
+#dialogBody .template-inputs label>input[type=text] {width:100%;height:33px;flex:none}
+.template-inputs label:first-child,.template-inputs label:last-child {grid-column:1/-1}
+.template-form aside {padding:16px 19px 0;border-radius:8px;background:var(--sidebar)}
+.template-form ol {list-style:none;color:var(--muted);line-height:2.05;padding:0;margin:10px 0 16px}
+@media(max-width:940px) {
+  .template-list {gap:9px}
+  .template-list button {padding:14px 12px 12px;min-height:114px}
+  #startPage {padding:0 22px}
+  .start-heading h1 {font-size:28px}
+}
+@media(max-width:805px) {
+  .template-list {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .template-list button {display:grid;grid-template-columns:36px 1fr;gap:2px 11px;min-height:78px;align-content:center}
+  .template-icon {grid-row:span 2;align-self:center;margin:0}
+  .template-list button>svg {display:none}
+  .start-heading p {max-width:310px}
+}
+@media(max-width:580px) {
+  .start-heading {flex-wrap:wrap}
+  .template-list,.start-lower,.template-form {grid-template-columns:1fr}
+}
+
 /* History, disk changes and recovery use a read-only Markdown comparison. */
 #diskChange {color:var(--key);background:var(--tint);font-weight:600}
 #modal.revisions {width:860px}

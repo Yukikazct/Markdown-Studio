@@ -19,6 +19,7 @@ import {readerFind} from './reader-find.mjs';
 import {findIn,searchExtension} from './find.mjs';
 import {output} from './output.mjs';
 import {inspectCopies} from './revisions.mjs';
+import {startPage} from './start.mjs';
 import {DocumentPosition} from './position.mjs';
 import {Place,headingBefore,sectionFolding,revealAt,foldCurrent,unfoldAll} from './reading.mjs';
 
@@ -32,6 +33,7 @@ let doc,view,clean,side,prefs={...defaults},nativeDark=false;
 let dirty=false,cellDirty=false,mode='writing',lastEdit='writing',loading=false,autosaveBlocked=false;
 let draftTimer,outlineTimer,saveTimer,positionFrame,activeSave;
 let editNumber=0,draftState='';
+let refreshHome=null;
 const presentation=new Compartment();
 const stats={};
 let characters=0,statisticsFor;
@@ -318,11 +320,13 @@ function loadFile(data,first=false) {
   doc=meta;
   nativeDark=dark;
   prefs={...defaults,...stored};
+  if (native.campus) refreshHome=startPage({doc,prefs,dispatch});
   if (first && !stored.theme && localStorage.getItem('markdown-studio-theme')==='dark') prefs.theme='dark';
   place.begin();
   if (!side) side=sidebar({getDocument:()=>doc,pref:setPreferences,jump:goHeading,place});
   if (view) {view.destroy();view=null;}
   if (doc.path && !doc.root) doc.root=doc.path.split('/').slice(0,-1).join('/');
+  if (!first && native.campus && !doc.path && !doc.welcome) setMode('writing',false);
   if (first) {
     setMode(!doc.path && (doc.recovery||!text)?'writing':prefs.mode||'writing',false);
     side.init(prefs);
@@ -360,10 +364,15 @@ function loadFile(data,first=false) {
   }
   place.restore().catch(report);
   if (doc.line||doc.anchor) requestAnimationFrame(()=>jump(doc));
-  if (doc.drafts) notice('有 '+doc.drafts+' 份未保存的文稿，可在「文件 → 恢复草稿」中取回。',5300);
+  if (doc.drafts && !refreshHome) notice('有 '+doc.drafts+' 份未保存的文稿，可在「文件 → 恢复草稿」中取回。',5300);
+  if (native.campus && doc.recovery && !doc.path && text.includes('【填写：')) notice('按 F4 跳到下一处待填内容',4100);
   if (doc.repairedPrefs) notice('部分本机设置无法读取，已恢复默认值。下次保存设置时将备份原配置。',6200);
 }
 function insert(text) {
+  if (refreshHome) {
+    request('create',{id:doc.id,name:'未命名',text}).catch(report);
+    return;
+  }
   if (mode==='preview') setMode('writing');
   const {from,to}=view.state.selection.main;
   replaceRange(view,from,to,text);
@@ -491,6 +500,20 @@ function viewsMenu() {
 }
 
 
+function selectSource(from,to) {
+  if (mode==='preview' || mode==='writing' && model().blocks.some(b=>
+    b.from<=from && b.to>=from && ['Table','FormulaBlock','FencedCode','FrontMatter'].includes(b.name))) setMode('source',false);
+  view.dispatch({selection:{anchor:from,head:to},effects:[...revealAt(view.state,from),EditorView.scrollIntoView(from,{y:'center'})]});
+  view.focus();
+}
+function nextField() {
+  flushCell();
+  const text=snapshot(),re=/【填写：[^\n】]+】/g;
+  re.lastIndex=view.state.selection.main.to;
+  const match=re.exec(text)||re.exec(text);
+  if (!match) return notice('没有待填写的模板提示');
+  selectSource(match.index,match.index+match[0].length);
+}
 async function command(action,param) {
   switch(action) {
     case 'insertImages':
@@ -504,6 +527,7 @@ async function command(action,param) {
     case 'load':return loadFile(param);
     case 'notice':return notice(param,5500);
     case 'refreshLibrary':
+      refreshHome?.();
       if (doc.id===param.id) {
         const changePath=doc.path!==param.path;
         Object.assign(doc,param);place.repath(doc.path);metadata();side.refresh();
@@ -511,6 +535,7 @@ async function command(action,param) {
       }
       return;
     case 'activated':
+      if (refreshHome) return refreshHome();
       if(side.current()==='files')side.refresh();
       if (native.campus && doc.path && !activeSave && !loading) {
         const id=doc.id,changed=await request('opened');
@@ -532,6 +557,7 @@ async function command(action,param) {
     case 'jump':return jump(param);
     case 'fullscreen':document.body.classList.toggle('fullscreen',param);return;
     case 'folderChanged':
+      if (refreshHome) return request('beginFolder');
       doc.root=param;side.change('files');side.refresh();return;
     case 'preferences':
       setPreferences(param,false);
@@ -544,7 +570,11 @@ async function command(action,param) {
     if (active?.matches('input,textarea')) {document.execCommand(action);return;}
   }
   if ($('modal').open) return;
+  if (refreshHome && !['open','new','newTab','reopen','folder','manual','example','about','recover','settings','shortcuts','theme','toggleDark'].includes(action)) {
+    return notice('请先打开文稿，或按 Ctrl+N 新建空白文稿');
+  }
   switch(action) {
+    case 'nextField':return nextField();
     case 'save':return save();
     case 'saveAs':case 'saveUtf8':return save(true,action==='saveUtf8');
     case 'open':case 'new':case 'newTab':case 'reopen':case 'folder':case 'manual':case 'example':case 'reveal':case 'about':return request(action);

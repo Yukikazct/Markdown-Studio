@@ -1,4 +1,6 @@
-import {createElement, Bookmark, PanelLeft, FolderOpen, Files, FileText, Folder, FolderClosed, ListTree,
+import {createElement, BookMarked, FlaskConical, SquareTerminal, NotebookPen, MapPin, GraduationCap, UsersRound,
+ ClipboardCheck, CircleAlert, CircleCheck, ShieldCheck, BookOpenText, FileArchive, FolderInput, BookText,
+ Bookmark, PanelLeft, FolderOpen, Files, FileText, Folder, FolderClosed, ListTree,
  List, Search, FilePlus2, Save, Settings2, Settings, ChevronRight, ChevronDown, ChevronLeft, ChevronUp,
  Ellipsis, EllipsisVertical, Sun, Moon, Monitor, ChevronsDownUp, ChevronsUpDown, X, ArrowDown, ArrowUp,
  ArrowLeft, ArrowRight, Replace, ReplaceAll, CaseSensitive, Regex, WholeWord, BetweenHorizontalEnd, BetweenVerticalEnd,
@@ -6,7 +8,9 @@ import {createElement, Bookmark, PanelLeft, FolderOpen, Files, FileText, Folder,
  BookOpen, Copy, Link2, FileOutput, FileSearch, ScanText, Type, TextCursor, Info, ImagePlus, Table2, History, FileCode2,
  MoreHorizontal, ArrowUpRight, ZoomIn, CircleHelp, FileDown, Printer, PanelRight, TextSearch, ListFilter} from 'lucide';
 
-const names = {Bookmark, PanelLeft, FolderOpen, Files, FileText, Folder, FolderClosed, ListTree, List, Search, FilePlus2,
+const names = {BookMarked, FlaskConical, SquareTerminal, NotebookPen, MapPin, GraduationCap, UsersRound,
+  ClipboardCheck, CircleAlert, CircleCheck, ShieldCheck, BookOpenText, FileArchive, FolderInput, BookText,
+  Bookmark, PanelLeft, FolderOpen, Files, FileText, Folder, FolderClosed, ListTree, List, Search, FilePlus2,
   Save, Settings2, Settings, ChevronRight, ChevronDown, ChevronLeft, ChevronUp, Ellipsis, EllipsisVertical, Sun, Moon,
   Monitor, ChevronsDownUp, ChevronsUpDown, X, ArrowDown, ArrowUp, ArrowLeft, ArrowRight, Replace, ReplaceAll,
   CaseSensitive, Regex, WholeWord, BetweenHorizontalEnd, BetweenVerticalEnd, AlignLeft, AlignCenter, AlignRight,

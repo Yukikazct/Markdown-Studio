@@ -123,7 +123,7 @@ void Frame::layout() {
     const bool native=!!active->plain || plain;
     const int y=units(47), bottom=units(77);
     x=units(10);
-    if (!native) {
+    if (!native && !active->welcome) {
         add({x,y,x+units(32),bottom},"sidebar",L"显示或隐藏侧边栏  Ctrl+Shift+L");
         x+=units(40);
     }
@@ -140,6 +140,7 @@ void Frame::layout() {
     };
     if (!native) {
         if (width>=units(750)) button("settings",L"偏好设置  Ctrl+,");
+        if (active->welcome) {button("open",L"打开文稿  Ctrl+O");return;}
         right-=units(8);
         auto step=units(width>=units(885)?54:45);
         for (int i=3;i>=0;--i) {
@@ -218,7 +219,7 @@ void Frame::drawHeader(HDC dc) {
             } else if (item.index+1<(int)tabs.size() && tabs[item.index+1]!=active)
                 c.fill({rect.right,rect.top+units(9),rect.right+1,rect.bottom-units(9)},color.subdued);
             auto img=rect;img.left+=units(12);img.right=img.left+units(17);
-            c.text(L"\xE8A5",img,chosen?color.accent:color.subdued,c.glyph);
+            c.text(tab->welcome && !tab->plain?L"\xE80F":L"\xE8A5",img,chosen?color.accent:color.subdued,c.glyph);
             rect.left=img.right+units(8);rect.right-=units(33);
             c.text(wide(tab->doc.name()),rect,chosen?color.ink:color.subdued,chosen?c.strong:c.regular,true);
         } else if (action=="menu") {

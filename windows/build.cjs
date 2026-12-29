@@ -57,6 +57,8 @@ function resources(sdk,md4c) {
   write(web+'/index.html',html);
   write(web+'/app.js',shortcuts(read(web+'/app.js')));
   write(web+'/manual.md',shortcuts(read('assets/manual.md')));
+  const {templates,draftText}=require('../src/templates.mjs');
+  write(web+'/templates.json',JSON.stringify(templates.map(t=>({id:t.id,name:t.name,text:draftText(t)}))));
   const nativeNotices=read('windows/nlohmann.LICENSE.txt')+'\n\nMD4C 0.5.3\n'+read(md4c+'/LICENSE.md');
   write(web+'/NATIVE_NOTICES.txt',nativeNotices);
   write(web+'/THIRD_PARTY_NOTICES.txt',[
@@ -67,7 +69,8 @@ function resources(sdk,md4c) {
   const files = [
     web+'/index.html','windows/web/bridge.js','renderer/article.css','renderer/styles.css','windows/web/windows.css',
     web+'/app.js',web+'/katex.min.css',web+'/mathjax.js',web+'/mermaid.js',
-    web+'/manual.md','示例/读懂正态分布.md','示例/正态分布.svg','LICENSE',web+'/THIRD_PARTY_NOTICES.txt','windows/native.md'
+    web+'/manual.md','示例/读懂正态分布.md','示例/正态分布.svg','LICENSE',web+'/THIRD_PARTY_NOTICES.txt','windows/native.md',
+    web+'/templates.json'
   ];
   const line = (id,type,file) => id+' '+type+' "'+path.resolve(file).replaceAll('\\','/')+'"\n';
   // Windows resource IDs start at 101. Use UTF-8 to support non-ASCII build paths.

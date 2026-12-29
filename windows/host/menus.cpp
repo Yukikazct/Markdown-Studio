@@ -16,6 +16,7 @@ const std::map<std::string,Group>& menus() {
     static const std::map<std::string,Group> groups={
         {"file",{
             {L"新建文稿","new","Ctrl+N",nullptr,true},{L"新建标签页","newTab","Ctrl+T",nullptr,true},
+            {L"开始与作业模板","home","Ctrl+Alt+N"},{L"从作业模板新建",">templates","",nullptr,true},
             {L"新建窗口","newWindow","Ctrl+Shift+N",nullptr,true},{L"新建原生编辑窗口","nativeWindow"},
             {L"重新打开已关闭的文件","reopen","Ctrl+Shift+T",nullptr,true},{},
             {L"打开…","open","Ctrl+O",nullptr,true},{L"打开文件夹…","folder","Ctrl+Alt+Shift+O"},
@@ -49,6 +50,7 @@ const std::map<std::string,Group>& menus() {
             {L"全选","selectAll","Ctrl+A",nullptr,true},{},
             {L"查找…","find","Ctrl+F",nullptr,true},{L"替换…","replace","Ctrl+H",nullptr,true},
             {L"查找下一个","nextMatch","F3",nullptr,true},{L"查找上一个","prevMatch","Shift+F3",nullptr,true},
+            {L"下一处模板提示","nextField","F4"},
             {L"在文件夹中查找…","folderSearch","Ctrl+Shift+F"},{L"跳转到行…","gotoLine","Ctrl+G"},{},
             {L"上移段落","upLine","Alt+Up"},{L"下移段落","downLine","Alt+Down"},{L"选中当前行","selectLine","Ctrl+L"},
             {L"选中词语","selectWord","Ctrl+D"},{L"选中当前格式","selectStyle","Ctrl+E"},{L"跳到所选内容","showCursor","Ctrl+J"},
@@ -165,7 +167,11 @@ void Frame::popup(std::string name, POINT point, int index, Json info) {
     auto separator=[](HMENU group){AppendMenuW(group,MF_SEPARATOR,0,nullptr);};
     std::function<void(HMENU,const std::string&)> fill;
     fill=[&](HMENU target,const std::string& group) {
-        if (group=="recent") {
+        if (group=="templates") {
+            auto templates=Json::parse(resource(ResourceTemplates));
+            for (size_t i=0;i<templates.size();++i)
+                add(target,wide(templates[i].at("name").get<std::string>()),{"nativeTemplate",i});
+        } else if (group=="recent") {
             for (auto& file:app->store.recent) add(target,menuText(file.native()),{"recent",pathString(file)});
             if (!app->store.recent.empty()) separator(target);
             add(target,L"清除最近记录",{"clearRecent"},false,!app->store.recent.empty());
@@ -201,7 +207,7 @@ void Frame::popup(std::string name, POINT point, int index, Json info) {
             for (const auto& item:menus().at(group)) {
                 if (item.action.empty()) {pending=GetMenuItemCount(target)>0;continue;}
                 if (native && !item.native && !PlainEditor::supports(item.action)) continue;
-                if (!native && (item.action=="wrap" || item.action=="nativeAutoSave")) continue;
+                if (!native && (item.action=="wrap" || item.action=="nativeAutoSave" || item.action==">templates")) continue;
                 if (pending) {separator(target);pending=false;}
                 if (item.action.starts_with(">")) {
                     auto submenu=CreatePopupMenu();
@@ -259,7 +265,7 @@ void Frame::invoke(Command cmd) {
         if (key=="recent") {app->open(shared_from_this(),pathOf(value));return;}
         if (key=="clearRecent") {tab->request(key,nullptr);return;}
         if (key=="reference") {openUrl(hwnd,"https://commonmark.org/help/");return;}
-        if (key=="openEncoded" || key=="nativeWindow" || key=="newWindow" || key=="new" || key=="newTab" ||
+        if (key=="home" || key=="nativeTemplate" || key=="openEncoded" || key=="nativeWindow" || key=="newWindow" || key=="new" || key=="newTab" ||
             key=="open" || key=="reopen" || key=="folder" || key=="about" || key=="manual" || key=="example" || key=="reveal") {
             tab->request(key,value);return;
         }

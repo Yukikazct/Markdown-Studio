@@ -54,9 +54,14 @@ async function suite(name,exe,setup,run) {
 async function smoke() {
   await suite('Release EXE • onboarding, file dispatch, tabs, safe close',release,()=>[],async(t,tmp)=>{
     const {page:p,ctx,pages,request,snapshot}=t;
-    assert.equal(await plainName(p),'快速入门');
-    assert.match(await snapshot(),/Ctrl\+S/);
-    assert.doesNotMatch(await snapshot(),/[⌘⇧⌥]/);
+    assert.equal(await plainName(p),'开始');
+    assert.equal(await p.locator('#startPage [data-template]').count(),8);
+    assert.equal(await snapshot(),'');
+    const help=await newPage(ctx,()=>request('manual'));
+    assert.match(await snapshot(help),/Ctrl\+S/);
+    assert.doesNotMatch(await snapshot(help),/[⌘⇧⌥]/);
+    await request('close',null,help).catch(()=>{});
+    await until(()=>pages().length===1,'close help');
     const openAgain=file=>{
       const second=spawnSync(release,['--user-data-dir='+tmp.profile,file],{timeout:9000,windowsHide:true});
       assert.equal(second.status,0,'second instance should hand off the file');
@@ -78,6 +83,49 @@ async function smoke() {
     await request('close').catch(()=>{});
     await until(()=>t.child.exitCode!==null,'application exit');
     assert.equal(t.child.exitCode,0);
+  });
+}
+async function templates() {
+  await suite('Student templates • privacy, shortcuts, recent files and new tabs',testHost,()=>[],async (t,tmp)=>{
+    const {page:p,ctx,request,snapshot,action}=t;
+    await p.waitForSelector('.start-empty');
+    await t.windowShot('home');
+    await p.locator('[data-template="lab"]').click();
+    await p.locator('[name="title"]').fill('用单摆测量重力加速度');
+    await p.locator('[name="course"]').fill('大学物理实验');
+    await p.locator('[name="name"]').fill('示例同学');
+    await p.locator('[name="student"]').fill('00012345');
+    assert(await p.locator('.template-inputs label').evaluateAll(fields=>fields.every(label=>
+      label.querySelector('input').getBoundingClientRect().right<=label.getBoundingClientRect().right+1)));
+    await t.windowShot('template');
+    await p.locator('#accept').click();
+    await expectText(p,'误差分析');
+    assert.equal(await plainName(p),'用单摆测量重力加速度');
+    assert.match(await snapshot(),/00012345/);
+    await p.waitForFunction(()=>document.getElementById('saveStatus').textContent==='已暂存草稿');
+    await action('nextField');
+    await p.keyboard.insertText('测量重力加速度。');
+    await expectText(p,'测量重力加速度。');
+    assert.doesNotMatch(await snapshot(),/写清要测量的量/);
+    await action('save');
+    await until(()=>fs.existsSync(exported(tmp,'md')),'save template');
+    const content=normalized(exported(tmp,'md'));
+    assert.equal(content,await snapshot());
+    assert.doesNotMatch(normalized(path.join(tmp.profile,'preferences.json')),/示例同学|00012345/);
+    const home=await newPage(ctx,()=>request('home'));
+    await home.waitForSelector('.start-recent strong');
+    await action('theme','dark',home);
+    await home.waitForSelector('body.dark');
+    await t.windowShot('home-dark',home);
+    await home.locator('.clear-recent').click();
+    await home.locator('#accept').click();
+    await home.waitForSelector('.start-empty');
+    assert.deepEqual(await request('recent',null,home),[]);
+    assert.equal(normalized(exported(tmp,'md')),content);
+    await home.locator('#startPage [data-action="new"]').click();
+    await home.waitForSelector('.cm-content');
+    assert.equal(await snapshot(home),'');
+    assert.equal(await snapshot(p),content);
   });
 }
 async function standalone() {
@@ -456,7 +504,7 @@ async function book() {
     assert.equal(fs.readFileSync(path.join(tmp.profile,'native.done'),'utf8'),'ok');
     fs.copyFileSync(path.join(tmp.profile,'native.bmp'),path.join(results,'native.bmp'));
   });
-  const cases={smoke,standalone,native,academic,typing,recovery,crash,clipboard,encoding,book};
+  const cases={smoke,templates,standalone,native,academic,typing,recovery,crash,clipboard,encoding,book};
   for (const [name,fn] of Object.entries(cases))
     if (!process.env.STUDIO_CASE || process.env.STUDIO_CASE.split(',').includes(name)) await fn();
 })().catch(error=>{console.error(error);process.exitCode=1;});

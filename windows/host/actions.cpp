@@ -32,7 +32,28 @@ Json Tab::request(const std::string& name, const Json& value) {
             for (const auto& file:app->store.recent) result.push_back(pathString(file));
         return result;
     }
-    if (name=="new" || name=="newTab") frame->add(Document::untitled(),root);
+    if (name=="beginFolder" && welcome && !root.empty() && !doc.dirty) {
+        setDocument(Document::untitled(),root);
+        send("folderChanged",pathString(root));
+    } else if (name=="home") {
+        for (auto& tab:frame->tabs)
+            if (tab->welcome && !tab->plain) {frame->select(tab);return nullptr;}
+        frame->add(Document::untitled({},"开始"),{},true);
+    } else if (name=="create" || name=="nativeTemplate") {
+        Json item=value;
+        if (name=="nativeTemplate") {
+            auto templates=Json::parse(resource(ResourceTemplates));
+            item=templates.at(value.get<size_t>());
+        } else if (value.at("id")!=doc.key) throw Error("当前文稿已切换，请再次选择模板。");
+        const auto& text=item.at("text").get_ref<const std::string&>();
+        if (text.size()>2*MiB) throw Error("模板内容过长。");
+        auto next=Document::untitled(text,safeFilename(item.value("name","未命名")),!text.empty());
+        if (welcome && !doc.dirty && !busy && !exporting) setDocument(std::move(next));
+        else frame->add(std::move(next),root);
+    } else if (name=="new" || name=="newTab") {
+        if (welcome && !plain && !doc.dirty && !busy && !exporting) setDocument(Document::untitled());
+        else frame->add(Document::untitled(),root);
+    }
     else if (name=="newWindow" || name=="nativeWindow") {
         auto other=app->newWindow(name=="nativeWindow" || frame->plain);
         other->add(Document::untitled(),root);
