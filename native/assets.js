@@ -40,7 +40,7 @@ function sourcesFor(ctx,text,refs) {
     try {
       const real=actualPath(source);
       if (!allowed(ctx,real)) throw new ImageProblem(raw,'超出当前允许读取的目录');
-      const stat=fs.statSync(real);
+      const stat=fs.statSync(real,{bigint:true});
       if (!imageFile.test(source) || !imageFile.test(real) || !stat.isFile())
         throw new ImageProblem(raw,'不是支持的图片文件');
       fs.accessSync(real,fs.constants.R_OK);
@@ -80,7 +80,8 @@ function patch(text,changes){
   return parts.join('');
 }
 const sameFile=(a,b)=>a && b && a.ino===b.ino && a.dev===b.dev;
-const lstat=file=>fs.lstatSync(file,{throwIfNoEntry:false});
+const unchangedImage=(a,b)=>sameFile(a,b) && a.size===b.size && a.mtimeNs===b.mtimeNs && a.ctimeNs===b.ctimeNs;
+const lstat=file=>fs.lstatSync(file,{throwIfNoEntry:false,bigint:true});
 // Prepare all bytes before publishing any image. An exclusive link (or an
 // exclusive copy on volumes without hard links) never overwrites a namesake.
 async function prepareAssets(ctx,dest,text,refs=[]) {
@@ -113,12 +114,12 @@ async function prepareAssets(ctx,dest,text,refs=[]) {
       try {
         const handle=await fs.promises.open(file,fs.constants.O_RDONLY|fs.constants.O_NOFOLLOW|fs.constants.O_NONBLOCK);
         try {
-          const now=await handle.stat();
-          if(!sameFile(stat,now) || !now.isFile() || !allowed(ctx,file))
+          const now=await handle.stat({bigint:true});
+          if(!unchangedImage(stat,now) || !now.isFile() || !allowed(ctx,file))
             throw new ImageProblem(uses[0].raw,'在复制前发生变化');
           await pipeline(handle.createReadStream({autoClose:false}),fs.createWriteStream(tmp,{flags:'wx'}));
-          const final=await handle.stat();
-          if (final.mtimeMs!==now.mtimeMs || final.size!==now.size)
+          const final=await handle.stat({bigint:true});
+          if (!unchangedImage(now,final))
             throw new ImageProblem(uses[0].raw,'在复制过程中发生变化');
         } finally {await handle.close();}
       } catch(error) {

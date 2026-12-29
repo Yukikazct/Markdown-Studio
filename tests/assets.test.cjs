@@ -8,7 +8,8 @@ const {prepareAssets,ImageProblem}=require('../native/assets');
 const {imageReferences}=require('../src/image-references.mjs');
 
 function fixture(t){
-  const root=fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(),'studio-assets-')));
+  // On Windows TEMP may use an 8.3 alias. Match actualPath()'s native spelling.
+  const root=fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(),'studio-assets-')));
   t.after(()=>fs.rmSync(root,{force:true,recursive:true}));
   const source=path.join(root,'课程'),backup=path.join(root,'备份');
   fs.mkdirSync(source);fs.mkdirSync(backup);
@@ -77,17 +78,20 @@ test('文件别名去重，保留 URL 参数、锚点和文件名里的特殊字
   assert.equal(plan.text,'![一](笔记副本.assets/图.png?版本=1) ![同图](笔记副本.assets/图.png) ![二](笔记副本.assets/%23图%28二%29.svg#panel) ![三](笔记副本.assets/图%23三.png)');
   plan.rollback();
 });
-test('检查后被替换的图片不会读取，也不留下副本',async t=>{
+for (const replace of [true,false]) test('检查后被'+(replace?'替换':'原地改写')+'的图片不会读取，也不留下副本',async t=>{
   const {source,backup,save}=fixture(t);
-  const sourceFile=path.join(source,'图.png');
+  const sourceFile=fs.realpathSync.native(path.join(source,'图.png'));
   const originalOpen=fs.promises.open;
+  let changed=false;
   t.mock.method(fs.promises,'open',async function(file,...args){
     if(file===sourceFile){
-      fs.renameSync(file,file+'.old');
+      if (replace) fs.renameSync(file,file+'.old');
       fs.writeFileSync(file,'临时替换的文件');
+      changed=true;
     }
     return originalOpen.call(this,file,...args);
   });
   await assert.rejects(save('![](图.png)'),/发生变化/);
+  assert.equal(changed,true);
   assert.deepEqual(fs.readdirSync(backup),[]);
 });

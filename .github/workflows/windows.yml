@@ -8,6 +8,7 @@ on:
       - '.github/workflows/windows.yml'
       - 'package*.json'
       - 'src/**'
+      - 'native/**'
       - 'scripts/build.cjs'
       - 'renderer/**'
       - 'assets/**'
