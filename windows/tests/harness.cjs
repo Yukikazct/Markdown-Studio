@@ -21,7 +21,8 @@ async function until(test,label,timeout=12000) {
   throw Error('Timed out: '+label);
 }
 function fixture() {
-  const profile=fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(),'Markdown Studio - ')));
+  const base=process.env.GITHUB_ACTIONS==='true' && process.env.LOCALAPPDATA || os.tmpdir();
+  const profile=fs.realpathSync.native(fs.mkdtempSync(path.join(base,'Markdown Studio - ')));
   const files=path.join(profile,'示例');
   fs.cpSync(path.join(root,'示例'),files,{recursive:true});
   fs.writeFileSync(path.join(profile,'test-only'),'');
@@ -65,6 +66,7 @@ async function launch(exe,tmp,files=[]) {
     const portFile=path.join(tmp.profile,'WebView2','EBWebView','DevToolsActivePort');
     const before=await until(async()=>{
       if (child.exitCode!==null) throw Error('Application exited early: '+child.exitCode);
+      if (fs.existsSync(path.join(tmp.profile,'alert.txt'))) throw Error('Native startup dialog');
       if (!port && !fs.existsSync(portFile)) {
         if (fs.existsSync(path.dirname(portFile))) phase='waiting for browser port';
         else if (fs.existsSync(path.join(tmp.profile,'WebView2'))) phase='waiting for EBWebView';
@@ -130,6 +132,10 @@ async function launch(exe,tmp,files=[]) {
     return {child,exit,ctx,page,pages,request,action,snapshot,shot,windowShot,cleanup,errors,loadMs};
   } catch(e) {
     console.error('WebView2 startup phase:',phase);
+    if (hosted) {
+      const cache=path.join(tmp.profile,'WebView2','EBWebView');
+      console.error('Created browser profile files:',fs.existsSync(cache)?fs.readdirSync(cache).length:0);
+    }
     const log=path.join(tmp.profile,'webview.log');
     if (hosted && fs.existsSync(log)) {
       const lines=fs.readFileSync(log,'utf8').split(/\r?\n/);

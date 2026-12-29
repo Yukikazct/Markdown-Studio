@@ -33,7 +33,7 @@ void protect(Task action) {
 LRESULT CALLBACK dispatchProc(HWND hwnd,UINT msg,WPARAM w,LPARAM l) {
     if (msg==WM_TIMER && w==LoadTimer) {
         KillTimer(hwnd,LoadTimer);
-        if (app && !app->launched) post([]{app->launch(true);});
+        if (app && !app->launched) post([]{app->launch(true,HRESULT_FROM_WIN32(ERROR_TIMEOUT));});
         return 0;
     }
     if (msg==taskMessage) {
@@ -205,13 +205,13 @@ void App::start() {
         [](HRESULT hr,ICoreWebView2Environment* env)->HRESULT {
             if (!app || app->launched) return S_OK;
             if (SUCCEEDED(hr)) app->environment=env;
-            post([]{app->launch(!app->environment);});
+            post([hr]{app->launch(!app->environment,hr);});
             return S_OK;
         }).Get());
-    if (FAILED(result)) launch(true);
+    if (FAILED(result)) launch(true,result);
 #endif
 }
-void App::launch(bool fallback) {
+void App::launch(bool fallback, HRESULT reason) {
     if (launched) return;
     KillTimer(dispatcher,LoadTimer);
     launched=true;
@@ -227,7 +227,13 @@ void App::launch(bool fallback) {
     }
     frame->show();
     if (missingRuntime) {
-        alert(frame->hwnd,"暂时无法启动 WebView2，已进入 Windows 原生编辑模式。安装或修复 Microsoft Edge WebView2 运行时后，可使用公式、图表与导出。");
+        std::string text="暂时无法启动 WebView2，已进入 Windows 原生编辑模式。请尝试关闭后重新打开，或安装、修复 Microsoft Edge WebView2 运行时。";
+        if (FAILED(reason)) {
+            char code[16]{};
+            sprintf_s(code,"0x%08X",static_cast<unsigned int>(reason));
+            text+="\n\n"+systemMessage(static_cast<DWORD>(reason))+" ("+code+")";
+        }
+        alert(frame->hwnd,text);
     }
 }
 FramePtr App::newWindow(bool plain) {

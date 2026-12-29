@@ -515,7 +515,8 @@ async function book() {
     assert.equal(fs.readFileSync(path.join(tmp.profile,'native.done'),'utf8'),'ok');
     fs.copyFileSync(path.join(tmp.profile,'native.bmp'),path.join(results,'native.bmp'));
   });
-  const cases={smoke,templates,standalone,native,academic,...require('./student.cjs').cases(suite,testHost),typing,recovery,crash,clipboard,encoding,book};
+  // The integration host records native startup dialogs without blocking CI.
+  const cases={templates,smoke,standalone,native,academic,...require('./student.cjs').cases(suite,testHost),typing,recovery,crash,clipboard,encoding,book};
   for (const [name,fn] of Object.entries(cases))
     if (!process.env.STUDIO_CASE || process.env.STUDIO_CASE.split(',').includes(name)) await fn();
 })().catch(error=>{console.error(error);process.exitCode=1;});

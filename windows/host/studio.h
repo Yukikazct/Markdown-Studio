@@ -43,7 +43,7 @@ struct App {
     bool launched=false;
     explicit App(Path profile):store(std::move(profile)) {}
     void start();
-    void launch(bool fallback);
+    void launch(bool fallback, HRESULT reason=S_OK);
     FramePtr newWindow(bool plain);
     FramePtr current() const;
     std::vector<TabPtr> tabs() const;
