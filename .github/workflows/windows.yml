@@ -1,0 +1,68 @@
+name: Windows x64 checks
+
+on:
+  push:
+    branches: [windows-native]
+  pull_request:
+    paths:
+      - '.github/workflows/windows.yml'
+      - 'package*.json'
+      - 'src/**'
+      - 'scripts/build.cjs'
+      - 'renderer/**'
+      - 'assets/**'
+      - 'tests/**'
+      - 'windows/**'
+      - '示例/**'
+      - 'LICENSE'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  desktop:
+    runs-on: windows-2025
+    timeout-minutes: 35
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+      DOTNET_NOLOGO: '1'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '8.0.x'
+      - name: Install build dependencies
+        run: npm ci --ignore-scripts --no-fund --no-audit
+      - name: Run shared and course tests
+        run: npm test
+      - name: Check WebView2 availability
+        run: |
+          $runtime = Join-Path ${env:ProgramFiles(x86)} 'Microsoft\EdgeWebView\Application'
+          if (-not (Test-Path -LiteralPath $runtime)) {
+            $bootstrap = Join-Path $env:RUNNER_TEMP 'MicrosoftEdgeWebview2Setup.exe'
+            Invoke-WebRequest -Uri 'https://go.microsoft.com/fwlink/p/?LinkId=2124703' -OutFile $bootstrap
+            $signature = Get-AuthenticodeSignature -LiteralPath $bootstrap
+            if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation') {
+              throw 'The WebView2 bootstrapper was not signed by Microsoft.'
+            }
+            $install = Start-Process -FilePath $bootstrap -ArgumentList '/silent','/install' -WindowStyle Hidden -PassThru -Wait
+            if ($install.ExitCode -ne 0) { throw "WebView2 setup exited with $($install.ExitCode)." }
+          }
+      - name: Build and test Win32 applications, ZIP and sandboxed NSIS lifecycle
+        run: |
+          $env:STUDIO_7Z = (Get-Command 7z.exe -ErrorAction Stop).Source
+          npm run dist:win
+      - name: Validate Word samples with the Open XML SDK
+        run: npm run test:word
+      - name: Test the offline trial in Edge
+        run: npm run test:demo

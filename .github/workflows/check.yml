@@ -1,6 +1,10 @@
 name: macOS checks
 
-on: [push, pull_request]
+on:
+  push:
+    branches-ignore: [windows-native]
+  pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read

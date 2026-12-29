@@ -4,37 +4,56 @@
 
 <h1 align="center">Markdown Studio</h1>
 
-<p align="center">在 Windows 和 Mac 上直接读写 Markdown，离线排版中文长文、数学公式和图表。</p>
+<p align="center">离线读写中文 Markdown、公式和图表。Windows 版还能对照课程通知检查 Word 作业。</p>
 
 <p align="center">
   <a href="windows/README.md"><strong>Windows x64 版</strong></a> ·
   <a href="https://github.com/Yukikazct/Markdown-Studio/releases/latest"><strong>下载 macOS 版</strong></a> ·
-  <a href="docs/使用说明.md">使用说明</a> ·
-  <a href="docs/开发与验收.md">开发与验收</a> ·
+  <a href="docs/使用说明.md">Mac 使用说明</a> ·
+  <a href="docs/开发与验收.md">Mac 开发与验收</a> ·
   <a href="docs/split.png">分栏截图</a> ·
   <a href="示例/读懂正态分布.md">示例文稿</a> ·
   <a href="LICENSE">MITNC-1.1</a>
 </p>
 
-![Windows 版的章节大纲、可编辑公式和表格](docs/windows-writing.png)
+## Windows x64 · 2.3.0 测试版
 
-## Windows x64
+把一份 `.docx` 拖进完整版，粘贴老师的要求，就能看到哪些段落的字体或行距有差异，字数、参考文献和文件名还有哪些需要核对。只读检查在本机完成。可以复制段落开头，回到 Word 中查找并修改。
 
-本分支基于 2.2.0 增加 Windows 原生桌面程序。窗口、菜单、标签页和文件操作使用 C++ / Win32。两种版本都能离线编辑，无需安装 Electron 或 Node.js。
+![对照课程通知查看现有 Word 中的差异](docs/windows-word-review.png)
+
+| 手头有什么 | 从完整版开始 | 接下来做什么 |
+| --- | --- | --- |
+| 一份 Word 作业 | **Ctrl+Alt+W** 检查 Word | 粘贴课程通知，或与一份 Word 样稿、课程方案对照 |
+| 一段 AI 回答、表格或公式 | **Ctrl+Alt+V** 主动粘贴 | 核对内容，按 **Ctrl+Alt+E** [排版与提交](docs/windows-requirements.png) |
+| 还没动笔 | **Ctrl+Alt+N** 打开[八种作业模板](docs/windows-home.png) | 选择实验报告等提纲，按 **F4** 跳到下一处待填项 |
+
+可在「帮助 → 作业排版示例」里试一份虚构的统计练习。完整版直接导出 Word、PDF 或包含两份文件的 ZIP，常见数学公式在 Word 里可继续编辑。把确认过的格式存为 `.mdcourse`，下次写同一门课的作业时可复用。
+
+程序只能识别部分通知和样式。字数按汉字与英文单词估算，请另行核对封面、分页、文献真实性和课程的 AI 使用规定。详见 [Windows 使用与构建说明](windows/README.md)。
+
+### 选择程序
+
+窗口、菜单、标签页和文件操作使用 C++ / Win32。两个版本均可离线编辑，无需安装 Electron 或 Node.js。
 
 - **轻量原生版**　`Markdown Studio Native.exe` 使用系统 RichEdit 和 MD4C 提供源码编辑、阅读和分栏预览，无需 WebView2。[查看原生版截图](docs/windows-native.png)
 - **完整版**　`Markdown Studio.exe` 用系统 WebView2 呈现内置的排版编辑器，支持离线公式、图表和多格式导出。[查看分栏截图](docs/windows-split.png)
 
-按 **Ctrl+O** 选择文稿，**Ctrl+/** 切换源码，**Ctrl+Shift+P** 打开分栏。详见 [Windows 使用与构建说明](windows/README.md)。
+按 **F1** 查看快速入门，**Ctrl+O** 选择文稿，**Ctrl+/** 切换源码，**Ctrl+Shift+P** 打开分栏。
+
+### 从本分支构建
 
 在已安装 Visual Studio C++ 桌面开发工具、CMake 和 Node.js 的 Windows 电脑上，从本分支的仓库根目录执行以下命令即可生成 EXE、免安装 ZIP 和用户级安装程序。
 
 ```powershell
 npm ci --ignore-scripts
 npm run dist:win
+npm run test:demo
 ```
 
-## 2.2.0 的变化
+在 `dist/2.3.0/windows/` 查看桌面程序和校验值。默认生成未签名的测试包。最后一条命令还会在 `dist/2.3.0/` 生成[独立体验页](docs/windows-trial.png)。用新版 Edge 或 Chrome 打开 HTML 即可离线检查 Word，无需安装桌面程序。
+
+## macOS · 2.2.0 的变化
 
 - 复制为 Markdown 或 HTML 只取明确选中的内容。编辑菜单提供独立的全文复制命令。
 - 点击状态栏的编码名称，可以在原窗口重读 Big5、GB18030 和 Unicode 文稿。
@@ -43,13 +62,13 @@ npm run dist:win
 
 ## macOS 安装
 
-当前源码版本为 **2.2.0**，适用于 **Apple Silicon Mac**，下载版本以发布页面为准。在 [Releases](https://github.com/Yukikazct/Markdown-Studio/releases/latest) 下载 DMG，打开后把 Markdown Studio 拖到「应用程序」。也可以下载应用 ZIP 并解压。
+适用于 **Apple Silicon Mac**，下载版本以发布页面为准。在 [Releases](https://github.com/Yukikazct/Markdown-Studio/releases/latest) 下载 Mac DMG，打开后把 Markdown Studio 拖到「应用程序」。也可以下载 Mac 应用 ZIP 并解压。
 
 应用使用本地 ad hoc 签名，未经过 Apple Developer ID 签名和公证。macOS 首次打开时可能出现安全提示。请核对下载来源和发布页提供的 SHA-256 校验值。
 
 打开应用后，按 **⌘ O** 选择本地文件，或在「帮助 → 图文示例 · 读懂正态分布」中试写一篇包含表格、公式和流程图的文稿。
 
-## 写作与阅读
+## macOS 写作与阅读
 
 - **原位编辑**　直接在排版后的正文中写作。点击公式、代码块或表格单元格进行修改，随时切回 Markdown 源码。
 - **长文导航**　大纲支持筛选、折叠和章节书签。按标题或行号快跳，重新打开时可恢复阅读位置。单独一行写入 `[TOC]` 生成文内目录。
@@ -70,7 +89,7 @@ npm run dist:win
 | 查找 / 查找替换 | ⌘ F 或 ⌥ ⌘ F |
 | 偏好设置 | ⌘ , |
 
-## 文件与导出
+## macOS 文件与导出
 
 文稿保存在你选定的位置。自动保存原文件和远程图片默认关闭。应用会在本机暂存未保存的修改，意外退出后可从「文件 → 恢复草稿」打开副本。支持 UTF-8、带字节序标记的 UTF-16，以及手动选择 GB18030 和 Big5。详见[文件保护与隐私](docs/使用说明.md#文稿保护与隐私)。
 
@@ -78,7 +97,7 @@ PDF、HTML、PNG 和 TXT 可直接导出。Word、EPUB、OpenDocument 和 LaTeX 
 
 ## macOS 从源码运行
 
-开发及打包在 macOS 上进行。需要 Node.js 22.14 或更高版本和 npm，已在 Node.js 24 上验证。
+Mac 版的开发及打包在 macOS 上进行。需要 Node.js 22.14 或更高版本和 npm，已在 Node.js 24 上验证。
 
 ```sh
 git clone https://github.com/Yukikazct/Markdown-Studio.git
