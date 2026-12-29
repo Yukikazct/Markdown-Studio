@@ -69,6 +69,7 @@ jobs:
           }
           if (-not $runtime) { throw 'No WebView2 runtime executable was installed.' }
           Write-Host "WebView2 runtime $($runtime.Directory.Name)"
+          Write-Host "Windows session $([System.Diagnostics.Process]::GetCurrentProcess().SessionId)"
           "WEBVIEW2_BROWSER_EXECUTABLE_FOLDER=$($runtime.DirectoryName)" >> $env:GITHUB_ENV
       - name: Build and test Win32 applications, ZIP and sandboxed NSIS lifecycle
         run: |
