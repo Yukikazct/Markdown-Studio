@@ -50,6 +50,10 @@ h2 span{display:inline-grid;place-items:center;vertical-align:2px;color:var(--te
 #empty h3{font-size:21px;margin-top:5px;letter-spacing:-.45px}
 #empty p{font-size:14px;color:var(--muted);max-width:266px;text-wrap:balance}
 #empty button{margin-top:3px}
+.compare{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#eff8f4;border-radius:10px;padding:10px 14px;font-size:14px}
+.compare p{font-size:13px;color:var(--muted)}
+.compare button{flex:none;font-size:13px}
+.copy-done{font-size:14px;color:var(--teal)}
 .stats{display:flex;flex-wrap:wrap;gap:5px 18px;margin:14px 0 18px;font-size:13px;color:var(--muted)}
 .stats b{color:var(--ink);font-size:20px;margin-right:4px;font-weight:660;font-variant-numeric:tabular-nums}
 .filters{display:flex;gap:5px;padding:4px;background:#f2f6f4;border-radius:10px}

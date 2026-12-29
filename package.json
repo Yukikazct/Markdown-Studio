@@ -18,7 +18,7 @@
     "verify:win": "node windows/tests/distribution.cjs",
     "demo:win": "node windows/trial/build.cjs",
     "test:demo": "node windows/tests/trial.cjs",
-    "test:word": "dotnet run --project windows/tests/word --configuration Release -- tests/results/windows/advanced.docx tests/results/windows/handin.docx tests/results/windows/sample.docx",
+    "test:word": "dotnet run --project windows/tests/word --configuration Release -- tests/results/windows/advanced.docx tests/results/windows/handin.docx tests/results/windows/revised.docx tests/results/windows/sample.docx",
     "build": "node scripts/build.cjs",
     "start": "npm run build && electron .",
     "dev": "npm start",

@@ -22,7 +22,7 @@
 
 - 只读打开最大 32 MB 的未加密 .docx，正文 XML 上限 8 MB，普通段落最多 16,000 段。旧版 .doc 请先另存为 .docx。检查不会改写 Word 文件、执行宏、获取远程资源或把文件添加到应用的最近记录。
 - 只读取普通段落、样式和主题中的部分信息。每段用最长文字片段估计字体与字号。表格、文本框、内容控件和页眉页脚不在正文对照范围内。多节文档只比较最后一节的纸张与页边距。未能确认的设置需手动检查。
-- 如拿到单文件「Word交稿检查-离线体验.html」，可用新版 Edge 或 Chrome 直接打开，断网也可试用基础检查和通知对照。该文件没有桌面版的编辑和导出功能。
+- 如拿到单文件「Word交稿检查-离线体验.html」，可用新版 Edge 或 Chrome 直接打开，断网也可检查已有的 Word。选「用统计作业试一次」，再选「查看修改稿」，对比同一条模拟通知下的两份虚构作业。可以下载当前样稿，在 Word 中检查实际效果。该文件不提供文稿编辑和排版导出功能。
 
 ### 已有 AI 回答或 Markdown
 
@@ -113,7 +113,7 @@ npm run dist:win
 
 - `npm run start:win` 构建并启动应用。Visual Studio 解决方案和可执行文件位于 `windows/build/x64`，主程序在其 `Release` 目录。
 - `test:win` 包括 C++ 单元测试、正式版启动测试和隔离的桌面交互测试。桌面测试需要图形会话和 WebView2。已安装 Pandoc 时还会验证 EPUB、ODT 和 LaTeX。测试使用临时文稿和独立配置目录。
-- 先执行 `test:win` 或 `dist:win` 生成示例文件。`npm run test:word` 需要 .NET 8 SDK，用 Open XML SDK 校验生成的三份 Word 样稿。仅在安装 Word 的测试机上，可额外执行 `dotnet run --project windows/tests/word -c Release -- --word tests/results/windows/advanced.docx` 自动打开生成的样稿并渲染为 PDF。
+- 先执行 `test:win` 或 `dist:win` 生成示例文件。`npm run test:word` 需要 .NET 8 SDK，用 Open XML SDK 校验生成的四份 Word 样稿。仅在安装 Word 的测试机上，可额外执行 `dotnet run --project windows/tests/word -c Release -- --word tests/results/windows/advanced.docx` 自动打开生成的样稿并渲染为 PDF。
 - `npm run demo:win` 从真实测试样稿生成独立离线 HTML。`npm run test:demo` 在 Edge 中断网测试。设置 `STUDIO_BROWSER=chrome` 可换用 Chrome。
 - `dist:win` 重新构建并执行 Windows 测试，再生成 `dist/版本号/windows` 下的两个程序、免安装 ZIP、当前用户安装包和 SHA-256 清单。测试用程序不会打包。
 - `npm run verify:win` 可单独校验成品并启动解压后的两个程序。若已安装 7-Zip，可设置环境变量 `STUDIO_7Z` 指向 `7z.exe`，在不执行安装程序的情况下核对安装包内的文件。

@@ -51,7 +51,7 @@ npm run dist:win
 npm run test:demo
 ```
 
-在 `dist/2.3.0/windows/` 查看桌面程序和校验值。默认生成未签名的测试包。最后一条命令还会在 `dist/2.3.0/` 生成[独立体验页](docs/windows-trial.png)。用新版 Edge 或 Chrome 打开 HTML 即可离线检查 Word，无需安装桌面程序。
+在 `dist/2.3.0/windows/` 查看桌面程序和校验值。默认生成未签名的测试包。最后一条命令还会在 `dist/2.3.0/` 生成独立体验页。用新版 Edge 或 Chrome 打开 HTML 即可离线检查 Word。选「用统计作业试一次」可查看[原稿的六处差异](docs/windows-trial.png)，再选「查看修改稿」对照[重新检查的结果](docs/windows-trial-after.png)。
 
 ## macOS · 2.2.0 的变化
 

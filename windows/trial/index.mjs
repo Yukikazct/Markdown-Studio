@@ -19,9 +19,11 @@ const element=(tag,text='',className='')=>{
 for (const token of document.querySelectorAll('[data-icon]')) token.replaceWith(icon(token.dataset.icon));
 
 const file=$('file'),drop=$('drop'),input=$('notice'),run=$('run'),clear=$('reset'),summary=$('summary'),copy=$('copy');
-const data=Uint8Array.from(atob(__EXAMPLE__),c=>c.charCodeAt(0));
-const example=new File([data],'统计练习.docx',{type:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});
-const instructions='正文小四宋体，1.5 倍行距，首行缩进两字符。一级标题三号黑体。A4 纸，上下各 2.5 cm，左右各 3 cm。正文 300 至 600 字。按学号_姓名_题目命名。';
+const docx=(encoded,name)=>new File([Uint8Array.from(atob(encoded),c=>c.charCodeAt(0))],name,
+  {type:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});
+const example=docx(__EXAMPLE__,'统计练习.docx'),revised=docx(__REVISED__,__FILENAME__);
+const isSample=f=>f===example||f===revised;
+const instructions=__EXERCISE__;
 let current,report,loadId=0;
 const note=(text,bad=false)=>{$('msg').textContent=text;$('msg').classList.toggle('bad',bad);};
 const showTrial=v=>{
@@ -37,6 +39,7 @@ function clearReport() {
   $('report').hidden=true;
   $('report').replaceChildren();
   copy.hidden=summary.hidden=$('download').hidden=true;
+  if (copy.nextElementSibling?.classList.contains('copy-done')) copy.nextElementSibling.remove();
   summary.replaceChildren();
 }
 function reset() {
@@ -49,7 +52,7 @@ function reset() {
 }
 function choose(f) {
   if (!f) return;
-  if (current===example && f!==example && input.value===instructions) input.value='';
+  if (isSample(current) && !isSample(f) && input.value===instructions) input.value='';
   loadId++;clearReport();file.value='';
   clear.hidden=false;current=null;run.disabled=true;
   $('filename').textContent=f.name;
@@ -65,12 +68,15 @@ function choose(f) {
 }
 async function copyText(text,button) {
   const label=button.ariaLabel||button.title;
+  const active=report;
   try {
     await navigator.clipboard.writeText(text);
-    const caption=element('span','已复制');
+    if (report!==active || !button.isConnected) return;
+    const caption=element('span','已复制','copy-done');
     button.after(caption);button.hidden=true;
-    setTimeout(()=>{caption.remove();button.hidden=false;},1400);
+    setTimeout(()=>{caption.remove();if (report===active) button.hidden=false;},1400);
   } catch {
+    if (report!==active || !button.isConnected) return;
     $('infoTitle').textContent=label||'选择以下内容复制';
     $('noticeText').hidden=$('statement').hidden=true;
     const area=element('textarea');
@@ -83,6 +89,15 @@ function renderResults() {
   const view=$('report');
   view.replaceChildren();view.hidden=false;$('empty').hidden=true;copy.hidden=false;
   const {stats,rows}=report;
+  if (isSample(current)) {
+    const after=current===revised,compare=element('div','','compare');
+    const detail=element('div');
+    detail.append(element('b',after?'修改稿':'原稿'),element('p',after?'补充加权均值示例，调整格式和文件名。':'可与按通知修改的另一份样稿对照。'));
+    const other=element('button',after?'查看原稿':'查看修改稿','textbtn');
+    other.id='compare';
+    other.onclick=()=>{choose(after?example:revised);inspect();};
+    compare.append(detail,other);view.append(compare);
+  }
   const numbers=element('div','','stats');
   for (const [n,label] of [[stats.words,'正文字数'],[stats.tables,'表格'],[stats.equations,'Word 公式'],[stats.sources,'编号文献']]) {
     const stat=element('span');stat.append(element('b',n.toLocaleString()),label);numbers.append(stat);
@@ -118,7 +133,7 @@ function renderResults() {
   }
   filters.querySelector('button:enabled')?.click();
   if (!rows.length) list.append(element('p','没有可检查的段落。','report-error'));
-  $('download').hidden=current!==example;
+  $('download').hidden=!isSample(current);
   if (window.innerWidth<=800) {
     $('output').focus({preventScroll:true});
     $('output').scrollIntoView({block:'start'});
@@ -147,7 +162,7 @@ async function inspect() {
     if (text) requirements(items,manual);
     report=assessWord(doc,file.name,evidenceFromNotice(items));
     renderResults();
-    note(text&&!items.length?'未识别通知中的要求，仅完成基础检查。':current===example?'示例含虚构数据，可下载原样稿核对。':'检查结束。请核对已识别的要求及标记。',!!text&&!items.length);
+    note(text&&!items.length?'未识别通知中的要求，仅完成基础检查。':isSample(current)?'示例含虚构数据，下载样稿可查看当前版本。':'检查结束。请核对已识别的要求及标记。',!!text&&!items.length);
   } catch(e) {
     note(e.message.replaceAll('样稿','文档'),true);
   } finally {if (id===loadId) run.disabled=false;}
@@ -174,8 +189,9 @@ clear.onclick=()=>{reset();drop.focus();};
 run.onclick=inspect;
 copy.onclick=()=>report && copyText(checklist(report),copy);
 $('download').onclick=()=>{
-  const url=URL.createObjectURL(example),a=element('a');
-  a.href=url;a.download=example.name;a.click();
+  if (!isSample(current)) return;
+  const url=URL.createObjectURL(current),a=element('a');
+  a.href=url;a.download=current.name;a.click();
   setTimeout(()=>URL.revokeObjectURL(url),15000);
 };
 function info(legal=false) {

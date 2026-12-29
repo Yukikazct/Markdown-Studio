@@ -4,6 +4,7 @@ const path=require('node:path');
 const assert=require('node:assert/strict');
 const {zipSync,unzipSync,strToU8,strFromU8}=require('fflate');
 const {root,until,results}=require('./harness.cjs');
+const exercise=require('../trial/exercise.cjs');
 const sample=fs.readFileSync(path.join(root,'示例/统计练习与排版演示.md'),'utf8').replace(/\r\n?/g,'\n');
 const output=(t,type)=>path.join(t.output,'导出 测试.'+type);
 const readPart=(parts,file)=>strFromU8(parts['word/'+file+'.xml']);
@@ -188,6 +189,51 @@ async function course(t,tmp) {
   await t.windowShot('course-dark',second);
   assert.equal(await t.snapshot(),sample);
 }
+async function revisedHandin(t,tmp) {
+  const {page:p}=t;
+  await openReview(t);
+  assert.equal(await p.locator('.check-list button').count(),0);
+  await p.locator('.rule-tab').click();
+  await p.locator('.rule-text').fill(exercise.instructions);
+  await p.locator('.recognize').click();
+  assert.equal(await p.locator('.rule-preview input:checked').count(),5);
+  await p.locator('.apply-rules').click();
+  await p.locator('.format-tab').click();
+  assert.equal(await p.locator('.submit-filename input').inputValue(),exercise.filename);
+  assert.deepEqual(await p.locator('.check-list button').allTextContents(),[]);
+  await p.locator('.export-course').click();
+  await status(p,'已导出方案');
+  const course=fs.readFileSync(output(tmp,'mdcourse'));
+  const {readCourse}=require('../../src/course-rules.mjs');
+  const {rules,format}=readCourse(course.toString());
+  assert.equal(rules.min,300);assert.equal(rules.max,600);
+  assert.deepEqual(format.margins,[25,30,25,30]);
+  assert.doesNotMatch(course.toString(),/00012345|示例同学|如何估计|统计学|七点五分钟/);
+  await p.locator('.submit-type').selectOption('zip');
+  await p.locator('.submit-file').click();
+  const archive=output(tmp,'zip');
+  await until(()=>fs.existsSync(archive),'revised submission');
+  const parts=unzipSync(fs.readFileSync(archive));
+  const word=parts['导出 测试.docx'],pdf=parts['导出 测试.pdf'];
+  assert.match(readPart(unzipSync(word),'document'),/七点五分钟/);
+  assert.match(readPart(unzipSync(word),'document'),/<w:keepNext\/><w:keepLines\/>/);
+  fs.writeFileSync(path.join(results,'revised.docx'),word);
+  fs.writeFileSync(path.join(results,'revised.pdf'),pdf);
+  fs.writeFileSync(path.join(results,'revised.mdcourse'),course);
+  await p.keyboard.press('Escape');
+  await t.action('checkWord');
+  await p.locator('.word-file').setInputFiles({name:exercise.filename+'.docx',mimeType:'application/octet-stream',buffer:Buffer.from(word)});
+  await p.waitForSelector('.word-status');
+  await p.locator('.rule-text').fill(exercise.instructions);
+  await p.locator('.compare-word').click();
+  await p.waitForSelector('[data-check="body.ok"]');
+  assert.deepEqual(await p.locator('.word-result.warning').allTextContents(),[]);
+  assert.equal(await p.locator('[data-check="name"]').count(),1);
+  const expected=require('../../src/review.mjs').review(exercise.revised(sample)).total;
+  assert(expected>=300 && expected<=600);
+  assert((await p.locator('.word-status').textContent()).includes(expected+' 正文字数'));
+  assert.equal(await t.snapshot(),exercise.revised(sample));
+}
 async function wordCheck(t,tmp) {
   const p=t.page;
   await t.action('export','docx');
@@ -321,6 +367,11 @@ async function checkAdvanced(t,tmp) {
 function cases(suite,host) {
   return {
     handin:()=>suite('Paste to submission • Word sample, reusable format, DOCX + PDF, math clipboard',host,()=>[],handin),
+    revised:()=>suite('Recheck • apply the notice, export both formats, compare the revised Word exercise',host,tmp=>{
+      tmp.file=path.join(tmp.files,'修订后的统计练习.md');
+      fs.writeFileSync(tmp.file,exercise.revised(sample));
+      return [tmp.file];
+    },revisedHandin),
     wordcheck:()=>suite('Word input • read-only checks, styles, notice, drag and drop, revisions, privacy',host,
       tmp=>[path.join(tmp.files,'统计练习与排版演示.md')],wordCheck),
     advanced:()=>suite('Advanced export • editable matrices and integrals, links, lists and footnotes',host,tmp=>{
