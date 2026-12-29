@@ -1,6 +1,8 @@
 import {escapeHtml as esc} from './model.mjs';
 import {formats,fonts,pageSizes,normalizePublication,preset,sizes,sizeLabel} from './publication.mjs';
 import {readSample} from './word-sample.mjs';
+import {courseData,normalizeRules,readCourse} from './course-rules.mjs';
+import {request} from './ui.mjs';
 
 const key='studio-course-formats-v1';
 const options=(values,current)=>Object.entries(values).map(([v,label])=>
@@ -23,7 +25,7 @@ export function savedCourses() {
     const stored=JSON.parse(localStorage.getItem(key));
     if (!Array.isArray(stored)) return [];
     return stored.filter(row=>row && typeof row.name==='string' && row.name.length<=48 && row.format)
-      .slice(0,24).map(row=>({name:row.name,format:normalizePublication(row.format),goal:Math.max(0,Math.min(1000000,Number(row.goal)||0))}));
+      .slice(0,24).map(row=>({name:row.name,format:normalizePublication(row.format),rules:normalizeRules(row.rules||{min:row.goal})}));
   } catch {return [];}
 }
 function saveCourses(courses) {
@@ -31,10 +33,23 @@ function saveCourses(courses) {
   try {localStorage.setItem(key,JSON.stringify(courses));}
   catch {throw Error('无法写入本机方案，请检查可用空间。');}
 }
-export function formatControls(panel,state,update,log) {
+export function formatControls(panel,state,update,log,{doc,loaded,validate}) {
   const find=s=>panel.querySelector(s);
   let selection=state.selection||state.format.key,source=state.source||'',busy=false;
   const choose=key=>{state.selection=selection=key;};
+  const custom=()=>{
+    if (selection==='custom') return;
+    choose('custom');
+    const option=new Option('自定义排版','custom',false,true);
+    option.disabled=true;find('.preset-list').append(option);
+    find('.delete-course')?.remove();
+  };
+  const useCourse=row=>{
+    state.format=normalizePublication(row.format);
+    state.rules=normalizeRules(row.rules);
+    source=state.source='';
+    reset();loaded();
+  };
   function reset() {
     const courses=savedCourses();
     const active=courses.find(i=>'course:'+i.name===selection);
@@ -57,20 +72,46 @@ export function formatControls(panel,state,update,log) {
       (active?'<button type="button" class="delete-course">移除此方案</button>':'')+'</div>'+
       '<div class="course-editor" hidden><input maxlength="48" autocomplete="off" aria-label="课程方案名" placeholder="课程名，如大学物理实验">'+
       '<button type="button" class="standard add-course">保存</button></div>'+
-      '<small>方案只保存在本机，包含格式和字数目标。</small>';
+      '<div class="course-share"><button type="button" class="standard load-course">导入方案</button>'+
+      '<button type="button" class="standard export-course">导出方案</button>'+
+      '<input type="file" class="course-file" accept=".mdcourse" hidden></div>'+
+      '<small>方案只包含排版和检查条件。导出的文件不会附带正文、课程名称、姓名、学号或通知原文。</small>';
     find('.preset-list').onchange=e=>{
       choose(e.target.value);
       const stored=courses.find(c=>'course:'+c.name===selection);
-      state.format=stored?normalizePublication(stored.format):preset(selection,state.format.paper);
-      if (stored) state.goal=stored.goal;
+      if (stored) {useCourse(stored);log('已载入本机方案，排版和检查条件已更新。');return;}
+      state.format=preset(selection,state.format.paper);
       state.source=source='';
-      reset();update();
+      reset();update();log('已切换排版，原有检查条件不变。');
     };
     find('.heading-level').onchange=e=>{
       const key=e.target.value;
       find('.heading-style').innerHTML=editStyle(key,state.format[key]);
     };
     find('.import-sample').onclick=()=>find('.sample-file').click();
+    find('.load-course').onclick=()=>find('.course-file').click();
+    find('.course-file').onchange=async e=>{
+      const file=e.target.files[0];
+      if (!file || busy) return;
+      busy=true;
+      try {
+        if (!/\.mdcourse$/i.test(file.name) || file.size>32768) throw Error('请选择不超过 32 KB 的 .mdcourse 课程方案。');
+        const row=readCourse(await file.text());
+        if (!e.target.isConnected) return;
+        choose('custom');useCourse(row);log('已导入排版和检查条件，仅用于当前文稿。可保存到本机以便复用。');
+      } catch(err) {e.target.value='';log(err.message,true);}
+      finally {busy=false;}
+    };
+    find('.export-course').onclick=async()=>{
+      if (busy || !validate()) return;
+      busy=true;
+      try {
+        const text=JSON.stringify(courseData(state),null,2);
+        const result=await request('export',{id:doc.id,type:'mdcourse',name:'课程排版方案',text});
+        if (panel.isConnected) log(result?'已导出方案 '+result.file.split(/[\\/]/).pop():'已取消导出方案。');
+      } catch(e) {log(e.message,true);}
+      finally {busy=false;}
+    };
     find('.sample-file').onchange=async e=>{
       const file=e.target.files[0];
       if (!file || busy) return;
@@ -93,12 +134,13 @@ export function formatControls(panel,state,update,log) {
       if (!form.hidden) form.querySelector('input').focus();
     };
     const addCourse=()=>{
+      if (!validate()) return;
       const name=find('.course-editor input').value.trim();
       if (!name) {log('请为课程方案命名',true);return;}
       try {
         const list=savedCourses();
         if (list.some(i=>i.name===name)) {log('同名课程方案已存在，请另取名称',true);return;}
-        saveCourses([{name,format:normalizePublication(state.format),goal:state.goal},...list]);
+        saveCourses([{name,...courseData(state)},...list]);
         choose('course:'+name);reset();log('课程方案已保存在本机。下次可从排版方案中选择。');
       } catch(e) {log(e.message,true);}
     };
@@ -128,13 +170,11 @@ export function formatControls(panel,state,update,log) {
       const obj=b?format[a]:format,k=b||a;
       obj[k]=el.type==='checkbox'?el.checked:typeof obj[k]==='number'?Number(el.value):el.value;
     }
-    if (selection!=='custom') {
-      choose('custom');
-      const option=new Option('自定义排版','custom',false,true);
-      option.disabled=true;find('.preset-list').append(option);
-      find('.delete-course')?.remove();
-    }
+    custom();
     update();
   };
   reset();
+  return {custom,applied:()=>{
+    choose('custom');source=state.source='';reset();
+  }};
 }

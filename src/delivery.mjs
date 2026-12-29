@@ -90,9 +90,10 @@ export async function deliver(doc,prepared,format,type,name) {
   const saved=await request('export',data);
   return saved?{...saved,warnings:result?.warnings||[],equations:result?.equations||0}:null;
 }
-export async function quickDelivery(doc,text,prefs,type,inspect) {
+export async function quickDelivery(doc,text,prefs,type,inspect,active) {
   notice('正在准备导出…',20000);
-  const prepared=await prepare(text);
+  const prepared=await prepare(text,active);
+  if (!prepared || !active()) return notice('内容已改变，请重新导出');
   const name=suggestedBase(doc,text);
   if (prepared.checks.issues.some(issue=>issue.severity==='error'||(issue.code==='mathFallback' && type==='docx'))) {
     notice('导出前请先核对文稿',2000);

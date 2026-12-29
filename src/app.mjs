@@ -22,7 +22,7 @@ import {inspectCopies} from './revisions.mjs';
 import {startPage} from './start.mjs';
 import {importDialog,importClipboard} from './import-dialog.mjs';
 import {quickDelivery} from './delivery.mjs';
-import {submission} from './submit.mjs';
+import {submission,hasSubmission} from './submit.mjs';
 import {DocumentPosition} from './position.mjs';
 import {Place,headingBefore,sectionFolding,revealAt,foldCurrent,unfoldAll} from './reading.mjs';
 
@@ -674,9 +674,11 @@ async function command(action,param) {
     case 'print':case 'export': {
       flushCell();
       if (native.campus && action==='export' && (param==='docx'||param==='pdf')) {
+        // Never silently bypass the layout or checks chosen for an open document.
+        if (hasSubmission(doc)) return command('submitWork',{type:param});
         const id=doc.id,text=snapshot();
-        return quickDelivery(doc,text,prefs,param,prepared=>id===doc.id && text===snapshot()?
-          command('submitWork',{prepared,type:param}):notice('内容已改变，请重新导出'));
+        return quickDelivery(doc,text,prefs,param,prepared=>command('submitWork',{prepared,type:param}),
+          ()=>id===doc.id && text===snapshot() && !loading);
       }
       return output(doc,snapshot(),action==='print'?'print':param,prefs);
     }

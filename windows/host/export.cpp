@@ -120,7 +120,8 @@ bool printOptions(HWND owner, ICoreWebView2PrintSettings* settings) {
 
 std::string exportTitle(const std::string& type) {
     static const std::map<std::string,std::string> labels{{"pdf","PDF"},{"html","HTML"},{"png","PNG 图片"},{"txt","纯文本"},
-        {"docx","Word"},{"zip","作业包 (Word 和 PDF)"},{"epub","EPUB"},{"tex","LaTeX"},{"odt","OpenDocument"},{"print","打印"}};
+        {"docx","Word"},{"zip","作业包 (Word 和 PDF)"},{"epub","EPUB"},{"tex","LaTeX"},{"odt","OpenDocument"},{"print","打印"},
+        {"mdcourse","Markdown Studio 课程方案"}};
     if (!labels.contains(type)) throw Error("不支持的导出类型。");
     return labels.at(type);
 }
@@ -160,6 +161,14 @@ public:
         return S_OK;
     }
     void begin(Json data) {
+        if (type=="mdcourse") {
+            const auto& text=data.at("text").get_ref<const std::string&>();
+            if (text.size()>32768 || Json::parse(text).value("kind","")!="MarkdownStudio/course/1")
+                throw Error("课程方案格式无效。");
+            file.write(text);
+            finish();
+            return;
+        }
         if (type=="zip" || (type=="docx" && data.contains("body64"))) {
             const auto& content=data.at("body64").get_ref<const std::string&>();
             if (content.size()>128*MiB) throw Error("Word 文档过大，请压缩图片后再导出。");

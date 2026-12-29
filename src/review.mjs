@@ -1,4 +1,5 @@
 import {analyze,slugBase,cellsWithBounds,tableText} from './model.mjs';
+import {presentSections} from './course-rules.mjs';
 
 const omit=new Set(['FrontMatter','InlineCode','FencedCode','CodeBlock','HTMLBlock','HTMLTag','Comment','CommentBlock','LinkReference','URL','ContentsBlock']);
 const section=/^(?:[一二三四五六七八九十0-9]+[、.．]\s*)?(?:参考文献|参考资料|引用文献|文献目录|References|Bibliography)\s*[:：]?$/i;
@@ -130,7 +131,7 @@ export function review(text,model=analyze(text)) {
   for (const m of footRefs) if (!footnotes.has(m[1]) && !model.references.has('^'+m[1].toLowerCase()))
     add('footnote','未找到脚注 '+m[1],m.index,m.index+m[0].length);
   if (sources) {
-    const body=text.slice(sources.from,sources.end+1);
+    const body=visible.slice(sources.from,sources.end+1);
     for (const m of body.matchAll(/^[ \t]*(?:\[(\d{1,4})\]|(\d{1,4})[.、])(?=\D|$)/gm)) {
       const n=Number(m[1]||m[2]),pos=m.index+sources.from;
       if (bibliography.has(n)) add('duplicateSource','参考文献编号 ['+n+'] 重复',pos,pos+m[0].length,'error');
@@ -153,6 +154,6 @@ export function review(text,model=analyze(text)) {
     .replace(placeholder,' ').replace(residue,' ').replace(/https?:\/\/\S+/g,' ');
   const han=prose.match(/\p{Script=Han}/gu)?.length||0;
   const words=prose.match(/[a-zA-Z]+(?:[’'-][a-zA-Z]+)*/g)?.length||0;
-  return {issues,add,locations,han,words,total:han+words,math:math.length,sources:bibliography.size,
+  return {issues,add,locations,han,words,total:han+words,math:math.length,sources:bibliography.size,sections:presentSections(model.headings,visible),
     tables:model.blocks.filter(b=>b.name==='Table'||b.name==='SimpleTable').length};
 }

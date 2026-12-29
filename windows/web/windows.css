@@ -60,17 +60,18 @@ dialog footer {background:var(--sidebar);border-top:1px solid var(--line)}
 .submit-controls,.preview-area {display:flex;flex-direction:column;overflow:hidden}
 .submit-controls {border-right:1px solid var(--hairline)}
 .submit-tabs {display:flex;gap:5px;padding:9px 17px;flex:none}
-.submit-tabs button {flex:1;background:var(--sidebar);gap:7px;font-size:13px;height:32px}
+.submit-tabs button {flex:1;background:var(--sidebar);gap:4px;font-size:13px;height:32px;padding:0 4px;white-space:nowrap}
+.submit-tabs .review-tab {flex:1.23}
 .submit-tabs [aria-pressed=true] {color:var(--key);background:var(--tint);font-weight:600}
 .review-tab span {font-weight:600;font-size:12px;color:var(--key)}
 .review-tab.has-issues span {background:#fff1dc;color:#93520a;border-radius:10px;padding:0 6px}
 .dark .review-tab.has-issues span {background:#694716;color:#ffe4ba}
-.format-panel,.review-panel {overflow:auto;min-height:0;padding:0 17px 12px;scrollbar-gutter:stable}
-.format-panel {font-size:12px}
-#dialogBody .format-panel label {flex-direction:column;align-items:stretch;gap:4px;min-width:0;padding:4px 0;color:var(--muted)}
-#dialogBody .format-panel label.tick {flex-direction:row;justify-content:flex-start;align-items:center;gap:8px;align-self:end;min-height:39px}
+.format-panel,.review-panel,.rules-panel {overflow:auto;min-height:0;padding:0 17px 12px;scrollbar-gutter:stable;overscroll-behavior:contain}
+.format-panel,.rules-panel {font-size:12px}
+#dialogBody :is(.format-panel,.rules-panel) label {flex-direction:column;align-items:stretch;gap:4px;min-width:0;padding:4px 0;color:var(--muted)}
+#dialogBody :is(.format-panel,.rules-panel) label.tick {flex-direction:row;justify-content:flex-start;align-items:center;gap:8px;align-self:end;min-height:33px}
 #dialogBody :is(.tick,.import-options) input[type=checkbox] {flex:none}
-#dialogBody .format-panel label>input[type=number],#dialogBody .format-panel select {width:100%;height:31px;padding:4px 7px;color:var(--ink);font-size:13px;flex:none}
+#dialogBody :is(.format-panel,.rules-panel) label>:is(input[type=number],input[type=text],select) {width:100%;height:31px;padding:4px 7px;color:var(--ink);font-size:13px;flex:none}
 .preset-row {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end}
 .import-sample {margin-bottom:4px;height:31px;padding-inline:9px;color:var(--key)}
 #dialogBody .sample-info {margin:4px 0 5px;line-height:1.6}
@@ -85,7 +86,30 @@ dialog footer {background:var(--sidebar);border-top:1px solid var(--line)}
 .word-count {margin:10px 0 5px;line-height:1.75;color:var(--muted)}
 .word-count strong {font-size:24px;color:var(--ink);letter-spacing:-.8px}
 .word-count span {display:block;font-size:12px}
-#dialogBody .review-panel label>.word-goal[type=number] {width:117px;flex:none}
+.course-share,.rule-title,.recognize-actions {display:flex;align-items:center;gap:8px;justify-content:space-between}
+.course-share button {flex:1;height:30px}
+.rule-title {padding:9px 0;font-size:13px}
+.rules-panel small+.rule-title {border-top:1px solid var(--hairline);margin-top:12px;padding-top:14px}
+.rule-title button,.edit-rules,.use-name,.discard-rules {font-size:12px;color:var(--key);padding:0 2px}
+#dialogBody .rule-text {display:block;resize:vertical;min-height:74px;width:100%;height:116px;max-height:235px;line-height:1.75;font:13px/1.7 var(--interface);border-radius:5px;background:var(--paper);color:var(--ink);border:1px solid var(--hairline);padding:8px 10px}
+.rule-text:focus-visible {outline:2px solid var(--key);outline-offset:-2px}
+.recognize-actions {margin-top:8px}
+.recognize {color:var(--key);height:31px;margin-left:auto}
+.rule-preview {background:var(--sidebar);padding:11px 12px;margin-top:10px;border-radius:6px;font-size:13px;line-height:1.65}
+#dialogBody .rule-preview label.tick {align-items:flex-start;cursor:pointer;line-height:1.6;margin-top:6px}
+.rule-preview label input {margin-top:3px}
+.rule-preview b {display:block;font-weight:600;color:var(--ink)}
+.rule-preview .apply-rules {width:100%;margin-top:8px;height:32px}
+.manual-rules {overflow-wrap:anywhere;font-size:12px;margin-top:5px;color:#8b4a00}
+.dark .manual-rules {color:#ffda9e}
+.manual-rules ul {margin:4px 0 0;padding-left:16px}
+.required-sections {border-block:1px solid var(--hairline);margin-block:7px;padding:6px 0}
+.required-sections summary {line-height:2;font-size:13px;cursor:pointer}
+.required-sections summary span {float:right;font-size:12px;color:var(--muted)}
+.original-rules {margin-top:10px;line-height:1.75;overflow-wrap:anywhere}
+.original-rules div {white-space:pre-wrap;color:var(--muted)}
+.original-rules summary {font-size:13px;cursor:pointer}
+.rule-summary {font-size:13px;line-height:1.7;margin-block:7px;overflow-wrap:anywhere}
 .check-heading {border-top:1px solid var(--hairline);font-size:14px;font-weight:600;margin:8px 0;padding-top:14px}
 .check-list {display:flex;flex-direction:column;gap:5px;margin-bottom:14px}
 .check-list button {gap:8px;display:flex;align-items:flex-start;text-align:left;white-space:normal;height:auto;min-height:38px;padding:10px 6px;line-height:1.55;border-radius:6px;background:var(--sidebar);cursor:pointer}
@@ -116,7 +140,8 @@ dialog footer {background:var(--sidebar);border-top:1px solid var(--line)}
 .submit-footer .submit-file {height:33px;width:121px;flex-shrink:0}
 @media(max-width:850px) {
   .submit-grid {grid-template-columns:294px minmax(0,1fr)}
-  .submit-tabs,.format-panel,.review-panel {padding-inline:11px}
+  .submit-tabs,.format-panel,.review-panel,.rules-panel {padding-inline:11px}
+  .submit-tabs button {font-size:12px}
   .preview-toolbar,.preview-stats {padding-inline:11px;gap:7px;font-size:11px}
   .preview-toolbar strong {display:none}
   .submit-footer {gap:7px;padding-inline:10px}
@@ -126,7 +151,7 @@ dialog footer {background:var(--sidebar);border-top:1px solid var(--line)}
 @media(max-width:560px) {
   .submit-grid {display:flex;flex-direction:column;overflow:auto}
   .submit-controls,.preview-area {min-height:400px;flex:none}
-  .format-panel,.review-panel {height:auto;overflow:visible}
+  .format-panel,.review-panel,.rules-panel {height:auto;overflow:visible}
   .submit-footer {flex-wrap:wrap}
   .submit-filename {flex-basis:100%}
 }

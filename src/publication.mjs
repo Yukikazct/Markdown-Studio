@@ -10,12 +10,12 @@ const faceNames={simsun:'宋体',simhei:'黑体','microsoft yahei':'微软雅黑
 export function safeFont(name,defaultValue='') {
   const trimmed=typeof name==='string'?name.trim():'';
   if (!/^[\p{L}\p{N} ._()-]{1,52}$/u.test(trimmed)) return defaultValue;
-  return faceNames[trimmed.toLowerCase()]||trimmed;
+  return Object.hasOwn(faceNames,trimmed.toLowerCase())?faceNames[trimmed.toLowerCase()]:trimmed;
 }
 const fontName=font=>'"'+safeFont(font,'宋体')+'"';
 const range=(n,lo,hi,fallback)=>Number.isFinite(n) && n>=lo && n<=hi?n:fallback;
 const bool=(v,fallback)=>typeof v==='boolean'?v:fallback;
-const type=(v,values,fallback)=>Object.hasOwn(values,v)?v:fallback;
+const type=(v,values,fallback)=>typeof v==='string' && Object.hasOwn(values,v)?v:fallback;
 const paragraph=(size,font='宋体',overrides={})=>({font,latin:'Times New Roman',size,leading:1.5,
   exact:0,before:0,after:0,indent:0,bold:false,align:'left',...overrides});
 export function preset(key='paper',paper='A4') {

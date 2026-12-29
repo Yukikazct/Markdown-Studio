@@ -123,9 +123,77 @@ async function checkIssues(t,tmp) {
   assert.match(doc,/>12<\/w:t>/);
   await p.keyboard.press('Escape');
 }
+async function course(t,tmp) {
+  const {page:p}=t;
+  const notice='题目小二号黑体居中，一级标题小三号黑体。正文楷体小四，固定行距 22 磅，首行缩进两字符。'+
+    '上下各 2.5 cm，左右各 3 cm。正文 1500 至 3000 字，至少 4 篇参考文献。须有摘要、关键词、结论。按姓名-学号-题目命名，提交 PDF。';
+  await openReview(t);
+  await p.locator('.rule-tab').click();
+  await p.locator('.rule-text').fill(notice);
+  await p.locator('.recognize').click();
+  assert.equal(await p.locator('.rule-preview input:checked').count(),8);
+  assert.equal(await p.locator('[data-key="body.font"]').inputValue(),'宋体');
+  await t.windowShot('requirements');
+  await p.locator('.apply-rules').click();
+  assert.equal(await p.locator('[data-key="body.font"]').inputValue(),'楷体');
+  assert.equal(await p.locator('.submit-type').inputValue(),'pdf');
+  assert.equal(await p.locator('.submit-filename input').inputValue(),'示例同学-00012345-如何估计平均等候时间');
+  assert.equal(await p.locator('.rule-text').inputValue(),'');
+  await p.locator('.review-tab').click();
+  for (const issue of ['goal','sources','section']) assert(await p.locator('[data-issue='+issue+']').count()>=1);
+  await t.windowShot('course-review');
+  await p.locator('.edit-rules').click();
+  await p.locator('[data-rule=max]').fill('100');
+  await p.locator('.submit-file').click();
+  await status(p,'最高字数不能低于最低');
+  await p.locator('[data-rule=max]').fill('3000');
+  await p.locator('.format-tab').click();
+  await p.locator('.export-course').click();
+  await status(p,'已导出方案');
+  const file=fs.readFileSync(output(tmp,'mdcourse'));
+  assert.doesNotMatch(file.toString(),/00012345|示例同学|截止|统计学|如何估计|固定行距|学号-题目|题目小二号|实验班/);
+  assert.equal(JSON.parse(file).rules.sources,4);
+  fs.writeFileSync(path.join(results,'course.mdcourse'),file);
+  await p.keyboard.press('Escape');
+  await t.action('export','docx');
+  await p.waitForSelector('#modal.submission[open]');
+  assert.equal(await p.locator('[data-key="body.font"]').inputValue(),'楷体');
+  assert.equal(await p.locator('[data-issue=format]').count(),1);
+  assert.equal(await p.locator('.submit-type').inputValue(),'docx');
+  assert(!fs.existsSync(output(tmp,'docx')));
+  await p.keyboard.press('Escape');
+  await t.action('theme','dark');
+  await p.waitForSelector('body.dark');
+  await t.action('importText');
+  await p.waitForSelector('.import-text');
+  await paste(p,'.import-text','# 第二篇作业\n\n这是一份独立的演示文稿。');
+  await p.locator('.review-import').click();
+  await until(()=>t.pages().length===2,'new course document');
+  const second=t.pages().at(-1);
+  await second.waitForSelector('#modal.submission[open]');
+  const upload=buffer=>second.locator('.course-file').setInputFiles({name:'课程方案.mdcourse',mimeType:'application/json',buffer});
+  await upload(Buffer.from('{}'));await status(second,'请选择 Markdown Studio');
+  await upload(file);await status(second,'已导入排版');
+  assert.equal(await second.locator('[data-key="body.font"]').inputValue(),'楷体');
+  assert.equal(await second.locator('[data-rule=min]').inputValue(),'1500');
+  assert.equal(await second.locator('.submit-type').inputValue(),'pdf');
+  assert.doesNotMatch(await second.locator('.submit-filename input').inputValue(),/示例同学|00012345/);
+  await second.locator('.review-tab').click();
+  await second.locator('[data-issue=naming]').click();
+  await second.locator('[data-field=姓名]').fill('另一同学');
+  await second.locator('[data-field=学号]').fill('00555521');
+  assert.equal(await second.locator('.submit-filename input').inputValue(),'另一同学-00555521-第二篇作业');
+  assert.equal(await second.locator('[data-issue=naming]').count(),0);
+  assert.equal(await second.evaluate(()=>localStorage.getItem('studio-course-formats-v1')),null);
+  await t.windowShot('course-dark',second);
+  assert.equal(await t.snapshot(),sample);
+}
 function cases(suite,host) {
   return {
     handin:()=>suite('Paste to submission • Word sample, reusable format, DOCX + PDF, math clipboard',host,()=>[],handin),
+    course:()=>suite('Course notice • explicit recognition, review, private portable rules and filename completion',host,tmp=>{
+      return [path.join(tmp.files,'统计练习与排版演示.md')];
+    },course),
     checks:()=>suite('Before delivery • jump to source, failed images, AI citations and explicit override',host,tmp=>{
       fs.writeFileSync(tmp.file,'# 提交前检查\n\n【填写：研究目的】\n\n见式 \\eqref{abc}。相关研究[3]。citeturn0search2\n\n'+
         '![图 1](missing.png)\n\n![网络图片](https://example.invalid/disabled.png)\n\n| 组别 | 分数 |\n| --- | --- |\n| A | 8 | 12 |');
