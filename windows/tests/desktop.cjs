@@ -151,13 +151,14 @@ async function handoff(plain) {
   const stopped=once(child,'exit');
   try {
     const prefs=path.join(tmp.profile,'preferences.json');
-    const recent=()=>fs.existsSync(prefs)?JSON.parse(fs.readFileSync(prefs,'utf8')).recent:[];
-    await until(()=>recent().length===1,'application startup',25000);
+    const recent=()=>JSON.parse(fs.readFileSync(prefs,'utf8')).recent.map(file=>path.normalize(file));
+    await until(()=>recent()[0]===tmp.file,'application startup',25000);
     const extra=path.join(tmp.files,'第二篇.md');
     fs.writeFileSync(extra,'# Markdown Studio Native\n\n一篇独立文稿。');
     const again=spawnSync(exe,[...args,extra],{windowsHide:true,timeout:9000});
     assert.equal(again.status,0);
-    await until(()=>recent().length===2,'second-launch file handoff');
+    const opened=await until(()=>{const items=recent();return items.length===2 && items;},'second-launch file handoff');
+    assert.deepEqual(opened,[extra,tmp.file]);
     assert.equal(child.exitCode,null);
     if (plain) assert(!fs.existsSync(path.join(tmp.profile,'WebView2')),'Native build created a browser profile');
     else assert(fs.existsSync(path.join(tmp.profile,'WebView2','EBWebView')),'Missing full editor browser profile');

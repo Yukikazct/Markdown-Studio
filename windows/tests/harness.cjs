@@ -12,12 +12,21 @@ fs.mkdirSync(results,{recursive:true});
 
 async function until(test,label,timeout=12000) {
   const start=Date.now();
+  let lastOpenError;
   while (Date.now()-start<timeout) {
-    const value=await test();
-    if (value) return value;
+    try {
+      const value=await test();
+      if (value) return value;
+      lastOpenError=undefined;
+    } catch (e) {
+      // An atomic replacement may briefly make the previous path unavailable.
+      // Retry only file opens inside a bounded poll. Never mask bad content.
+      if (e.syscall!=='open' || !['EBUSY','EPERM','ENOENT','EACCES'].includes(e.code)) throw e;
+      lastOpenError=e;
+    }
     await delay(75);
   }
-  throw Error('Timed out: '+label);
+  throw Error('Timed out: '+label,{cause:lastOpenError});
 }
 function fixture() {
   const base=process.env.GITHUB_ACTIONS==='true' && process.env.LOCALAPPDATA || os.tmpdir();
@@ -64,12 +73,7 @@ async function launch(exe,tmp,files=[]) {
       }
       // WebView2 creates the file before it finishes its exclusive write.
       // Wait for both lines so a partial port number cannot target another app.
-      let address;
-      try {address=fs.readFileSync(portFile,'utf8');}
-      catch (e) {
-        if (['EBUSY','EPERM','ENOENT','EACCES'].includes(e.code)) return;
-        throw e;
-      }
+      const address=fs.readFileSync(portFile,'utf8');
       const [number,route]=address.split(/\r?\n/);
       const active=Number(number);
       if (!Number.isInteger(active) || active<1 || active>65535 || !route?.startsWith('/devtools/browser/')) return;
