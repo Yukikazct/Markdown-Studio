@@ -51,7 +51,11 @@ try {
   const portable=path.join(temp,'免安装版');
   fs.mkdirSync(portable);
   assert(fs.readFileSync(path.join(dest,zip)).includes(Buffer.from('使用说明.md','utf8')),'Non-UTF8 file name in ZIP');
-  run('tar.exe',['-xf',path.join(dest,zip),'-C',portable]);
+  // Independently verify UTF-8 names with the .NET ZIP reader on Windows.
+  run('powershell.exe',['-NoProfile','-NonInteractive','-Command',
+    '$ErrorActionPreference="Stop"; Add-Type -AssemblyName System.IO.Compression.FileSystem; '+
+    '[System.IO.Compression.ZipFile]::ExtractToDirectory($env:STUDIO_ARCHIVE,$env:STUDIO_OUTPUT)'],
+    {STUDIO_ARCHIVE:path.join(dest,zip),STUDIO_OUTPUT:portable});
   assert.deepEqual(fs.readdirSync(portable).sort(),[...files].sort());
   validate(portable);
   console.log('✓ Release metadata, SHA-256, ZIP payload and UTF-8 file names');

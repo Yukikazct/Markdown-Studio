@@ -2,7 +2,8 @@
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
-const {spawn,spawnSync,execFileSync}=require('node:child_process');
+const {spawn,spawnSync}=require('node:child_process');
+const {unzipSync,strFromU8}=require('fflate');
 const {once}=require('node:events');
 const {fixture,launch,until,delay,results}=require('./harness.cjs');
 const {makeBook}=require('../../tests/book.cjs');
@@ -227,7 +228,7 @@ async function academic() {
       else {
         assert.equal(data.subarray(0,2).toString(),'PK');
         if (type==='docx') {
-          const xml=execFileSync('tar.exe',['-xOf',file,'word/document.xml'],{encoding:'utf8',windowsHide:true});
+          const xml=strFromU8(unzipSync(data)['word/document.xml']);
           assert.match(xml,/<m:oMath>/);
           assert.match(xml,/读懂正态分布/);
           assert.doesNotMatch(xml,/flowchart LR/);

@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const {execFileSync, spawn} = require('node:child_process');
+const {zipSync} = require('fflate');
 const {version} = require('../package.json');
 const signing = require('./sign.cjs');
 process.chdir(path.join(__dirname, '..'));
@@ -122,7 +123,10 @@ function dist() {
   for (const [out,src] of Object.entries(files)) fs.copyFileSync(src, dest+'/'+out);
   if (!signing.enabled) console.warn('未指定代码签名证书。生成的程序与安装包仅用于未签名测试。');
   for (const file of ['Markdown Studio.exe','Markdown Studio Native.exe']) signing.sign(path.join(dest,file));
-  run('tar.exe','-a','-cf',dest+'/'+name+'.zip','--options','zip:hdrcharset=UTF-8','-C',dest,...Object.keys(files));
+  // Windows tar.exe can replace non-ANSI command-line filenames with '?'.
+  // Keep archive paths in UTF-8, including on non-Chinese Windows installations.
+  const payload=Object.fromEntries(Object.keys(files).map(file=>[file,fs.readFileSync(path.join(dest,file))]));
+  fs.writeFileSync(path.join(dest,name+'.zip'),zipSync(payload));
   installer(dest,files);
   signing.sign(path.join(dest,name+'-setup.exe'));
   write(dest+'/SHA256SUMS.txt',['Markdown Studio.exe','Markdown Studio Native.exe',name+'.zip',name+'-setup.exe']
