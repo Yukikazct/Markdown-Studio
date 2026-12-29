@@ -46,6 +46,8 @@ function buildMenu(send, create, open, recent, resetRecent) {
       role('粘贴并匹配样式','pasteAndMatchStyle','CmdOrCtrl+Shift+V'),
       command('复制为 Markdown','CmdOrCtrl+Shift+C','copyMarkdown'),
       command('复制为 HTML','CmdOrCtrl+Alt+Shift+C','copyHtml'),
+      command('复制全文为 Markdown',null,'copyAllMarkdown'),
+      command('复制全文为 HTML',null,'copyAllHtml'),
       role('全选','selectAll'),sep,command('查找…','CmdOrCtrl+F','find'),
       command('查找和替换…','CmdOrCtrl+Alt+F','replace'),command('查找下一个','CmdOrCtrl+G','nextMatch'),
       command('查找上一个','CmdOrCtrl+Shift+G','prevMatch'),

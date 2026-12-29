@@ -4,9 +4,7 @@ import {history,historyKeymap,defaultKeymap,indentWithTab} from '@codemirror/com
 import {markdown,markdownLanguage} from '@codemirror/lang-markdown';
 import {syntaxHighlighting,defaultHighlightStyle,indentUnit} from '@codemirror/language';
 import {findNext,findPrevious,closeSearchPanel,searchPanelOpen} from '@codemirror/search';
-import TurndownService from 'turndown';
-import {gfm} from 'turndown-plugin-gfm';
-import DOMPurify from 'dompurify';
+import {copyValue,pastedMarkdown} from './clipboard.mjs';
 import {escapeHtml as esc,slugBase} from './model.mjs';
 import {configureRenderer,renderMarkdown,enhance} from './render.mjs';
 import {modelField,liveExtensions,actions,activate,replaceRange} from './live.mjs';
@@ -25,6 +23,7 @@ const defaults={
   theme:'light',size:16,leading:1.78,width:800,font:'sans',engine:'mathjax',remote:false,smartPaste:true,
   numberEquations:false,cjk:true,resume:true,progress:true,autoSave:false,versions:true,startBlank:false,paper:'A4',focusMode:false,typewriter:false
 };
+let rereading=false;
 let doc,view,clean,side,prefs={...defaults},nativeDark=false;
 let dirty=false,cellDirty=false,mode='writing',lastEdit='writing',loading=false,autosaveBlocked=false;
 let draftTimer,statsTimer,previewTimer,saveTimer,positionFrame,syncFrame,activeSave,previewVersion=0;
@@ -35,8 +34,6 @@ const place=new Place({doc:()=>doc,prefs:()=>prefs,view:()=>view,mode:()=>mode,j
 const model=()=>view.state.field(modelField);
 const snapshot=()=>pendingText(view.state.doc.toString());
 window.studioSnapshot=snapshot;
-const converter=new TurndownService({headingStyle:'atx',bulletListMarker:'-',codeBlockStyle:'fenced',emDelimiter:'*'});
-converter.use(gfm);
 function setPreferences(patch,save=true) {
   Object.assign(prefs,patch);
   if (save) request('prefs',patch).catch(report);
@@ -79,6 +76,8 @@ function metadata() {
   $('fileName').textContent=doc.name;
   $('title').title=doc.path || doc.name;
   $('unsaved').hidden=!dirty;
+  $('encoding').textContent=doc.encoding;
+  $('encoding').hidden=!doc.path;
   $('saveStatus').textContent=autosaveBlocked?'磁盘文件有修改':dirty?'未保存':doc.path?'已保存':'';
 }
 function updateDirty(force=false) {
@@ -92,7 +91,7 @@ function updateDirty(force=false) {
   clearTimeout(draftTimer);clearTimeout(saveTimer);
   if (dirty) {
     draftTimer=setTimeout(()=>native.draft(doc.id,snapshot()),450);
-    if (prefs.autoSave && doc.path && !cellDirty && !autosaveBlocked)
+    if (!rereading && prefs.autoSave && doc.path && !cellDirty && !autosaveBlocked)
       saveTimer=setTimeout(()=>save(false,false,true).catch(report),1300);
   }
 }
@@ -313,7 +312,7 @@ function loadFile(data,first=false) {
   }
   side.reset();
   appearance();
-  dirty=cellDirty=autosaveBlocked=false;
+  rereading=dirty=cellDirty=autosaveBlocked=false;
   const extensions=[
     actions.of({follow,copy:text=>request('copy',{text}).then(()=>notice('已复制')).catch(report),
       goTo:pos=>activate(view,pos),pending:flag=>{cellDirty=flag;updateDirty();}}),
@@ -374,7 +373,7 @@ function onPaste(e) {
     }
     const html=data.getData('text/html');
     if (html && !html.includes('cm-line') && /<(?:h[1-6]|strong|em|table|ol|ul|blockquote|a\s|pre|img\s)/i.test(html)) {
-      const text=converter.turndown(DOMPurify.sanitize(html,{USE_PROFILES:{html:true},FORBID_TAGS:['script','style','form']}));
+      const text=pastedMarkdown(html);
       if (text.trim()) {e.preventDefault();insert(text);return true;}
     }
   }
@@ -483,6 +482,11 @@ async function command(action,param) {
       if (doc.path && !dirty && !activeSave && !loading && await request('opened') && !dirty)
         notice('文件在磁盘上已更改。可以通过「文件 → 从磁盘重新载入」查看最新内容。',4600);
       return;
+    case 'encodingBusy':
+      rereading=param;
+      clearTimeout(saveTimer);
+      if (!param) updateDirty();
+      return;
     case 'saved':return setClean(param);
     case 'jump':return jump(param);
     case 'fullscreen':document.body.classList.toggle('fullscreen',param);return;
@@ -506,6 +510,12 @@ async function command(action,param) {
     case 'reloadFile':if(!doc.path)return notice('当前文稿还未保存');return request('reload');
     case 'menu':return fileMenu();
     case 'views':return viewsMenu();
+    case 'encoding':
+      if (!doc.path) return notice('当前文稿还未保存');
+      return menu($('encoding'),[
+        ['UTF-8','utf8'],['GB18030 / GBK','gb18030'],['Big5','big5'],['UTF-16 LE','utf16le'],['UTF-16 BE','utf16be']
+      ].map(([label,key])=>[label.startsWith(doc.encoding.replace(/ BOM$/,''))?'Check':'FileText',label,'reopenEncoding',key]),dispatch);
+    case 'reopenEncoding':return request('reopenEncoding',{id:doc.id,encoding:param});
     case 'mode':return setMode(param);
     case 'toggleSource':return setMode(mode==='source'?'writing':'source');
     case 'togglePreview':return setMode(mode==='preview'?lastEdit:'preview');
@@ -556,10 +566,11 @@ async function command(action,param) {
       if (data) jump({line:+data.n});
       return;
     }
-    case 'copyMarkdown':case 'copyHtml': {
-      const text=selectionText(view,true);
-      const value=action==='copyHtml'?renderMarkdown(text):text;
-      await request('copy',{text:value});notice('已复制');return;
+    case 'copyMarkdown':case 'copyHtml':case 'copyAllMarkdown':case 'copyAllHtml': {
+      const all=action.startsWith('copyAll');
+      const text=copyValue({view,mode,preview,snapshot},all,action.endsWith('Html'));
+      if (!text) return notice(all?'文稿为空':'请先在正文中选择要复制的内容，公式需完整选中');
+      await request('copy',{text});notice(all?'已复制全文':'已复制选区');return;
     }
     case 'print':case 'export':flushCell();return output(doc,snapshot(),action==='print'?'print':param,prefs);
   }

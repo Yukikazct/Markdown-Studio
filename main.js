@@ -115,6 +115,7 @@ async function save(c, request) {
   const {id,text,saveAs,asUtf8,automatic} = request;
   const doc = c.doc;
   if (doc.id!==id || typeof text!=='string') throw Error('文稿已切换，已停止保存。');
+  if (c.readingEncoding) return {canceled:true};
   if (c.saving) return c.saving;
   c.saving = (async()=>{
     let dest = doc.file;
@@ -200,6 +201,53 @@ function findOpen(file,except) {
   const full = actualPath(file);
   return [...contexts.values()].find(c=>c!==except && c.doc.file && actualPath(c.doc.file)===full);
 }
+async function reopenEncoding(c,encoding) {
+  if (!alive(c) || !c.doc.file || c.confirming || c.transition || decidingQuit) return;
+  const original=c.doc, file=original.file;
+  c.transition=c.readingEncoding=true;
+  send(c,'encodingBusy',true);
+  try {
+    if (c.saving) await c.saving;
+    if (!alive(c) || original!==c.doc || original.file!==file) return;
+    // Decode before prompting. A bad guess must not discard the undo history,
+    // alter the source bytes or trigger a save in the misidentified encoding.
+    const next=docFor(file,encoding);
+    const snapshot=()=>c.win.webContents.executeJavaScript('window.studioSnapshot()');
+    const text=await snapshot();
+    if (original.dirty || text!==original.base.text) {
+      const answer=await dialog.showMessageBox(c.win,{
+        type:'warning',message:'以 '+next.info().encoding+' 重新打开“'+original.info().name+'”？',
+        detail:'重读会替换当前未保存的修改。你可以先把这些修改另存为独立的 UTF-8 副本。',
+        buttons:['取消','另存 UTF-8 副本…','放弃修改并重读'],defaultId:0,cancelId:0,noLink:true
+      });
+      if (![1,2].includes(answer.response) || !alive(c) || original!==c.doc) return;
+      if (answer.response===1) {
+        const result=await dialog.showSaveDialog(c.win,{
+          title:'另存当前修改的 UTF-8 副本',defaultPath:path.join(path.dirname(file),path.parse(file).name+'-UTF8.md'),
+          filters:[{name:'Markdown',extensions:['md','markdown']}]
+        });
+        if (result.canceled || !result.filePath || !alive(c) || original!==c.doc) return;
+        const dest=result.filePath+(path.extname(result.filePath)?'':'.md');
+        if (findOpen(dest) || actualPath(dest)===actualPath(file))
+          throw Error('请选择原文稿及其他已打开文稿以外的文件名。');
+        const copy=new Document({text});
+        copy.save({id:copy.id,text,dest,asUtf8:true});
+      }
+    }
+    if (!alive(c) || c.doc!==original || await snapshot()!==text || next.changedOnDisk())
+      throw Error('重读期间文稿发生变化，已保留当前编辑内容。');
+    discardDraft(original);
+    c.doc=next;
+    c.line=c.anchor=undefined;
+    c.images.clear();
+    updateTitle(c);
+    send(c,'load',payload(c));
+    send(c,'notice','已按 '+next.info().encoding+' 重新打开');
+  } finally {
+    c.transition=c.readingEncoding=false;
+    if (original===c.doc) send(c,'encodingBusy',false);
+  }
+}
 async function openPath(file, options={}) {
   if (!file || committingQuit) return;
   const target = path.resolve(file);
@@ -207,6 +255,7 @@ async function openPath(file, options={}) {
   const existing = !reload && findOpen(target);
   if (existing) {
     focus(existing);
+    if (encoding) return guard(existing,()=>reopenEncoding(existing,encoding));
     if (line || anchor) send(existing,'jump',{line,anchor});
     return;
   }
@@ -363,6 +412,7 @@ const handlers = {
     const r=await dialog.showOpenDialog(c.win,{properties:['openDirectory'],title:'打开文件夹'});
     if (!r.canceled) openFolder(c,r.filePaths[0]);
   },
+  reopenEncoding: (c,{id,encoding})=>id===c.doc.id && guard(c,()=>reopenEncoding(c,encoding)),
   reload: c=>c.doc.file && openPath(c.doc.file,{reuse:c,reload:true,encoding:c.doc.base.encoding}),
   list: (c,dir)=>library.listFiles(c,dir),
   organize,

@@ -7,9 +7,9 @@ const pairs={
   bold:['**','**'],italic:['*','*'],inlineCode:['`','`'],inlineMath:['$','$'],strike:['~~','~~'],
   underline:['<u>','</u>'],mark:['==','=='],sup:['^','^'],sub:['~','~']
 };
-export function selectionText(view,whole=false) {
+export function selectionText(view) {
   const {from,to}=view.state.selection.main;
-  return whole && from===to?view.state.doc.toString():view.state.sliceDoc(from,to);
+  return view.state.sliceDoc(from,to);
 }
 export function wrap(view,left,right) {
   const {state}=view;
