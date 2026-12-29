@@ -61,6 +61,42 @@ async function run() {
     assert(await visible('#preview h2','第 24 章'));
     assert.deepEqual(ctx.errors,[]);
     console.log('✓ 左右分栏双向定位，关闭再打开后恢复当前章节');
+
+    const mixed=path.join(tmp.files,'混排.md');
+    const prefix=['# 实验笔记','## 第一节','![示意图](配图.svg)','$$\\frac{a}{b}$$',
+      '```mermaid\ngraph TD\n A --> B\n```','| 甲 | 乙 |\n| --- | --- |\n| 一 | 二 |','- 观察\n- 记录','## 实验记录'];
+    const paragraphs=Array.from({length:70},(_,i)=>'第'+(i+1)+'次实验。'+('采集样本，核对图表并保存数据。').repeat(4));
+    const content=[...prefix,...paragraphs].join('\n\n');
+    fs.writeFileSync(mixed,content);
+    const q=ctx.page,move=ctx.action;
+    await q.evaluate(file=>window.markdownStudio.request('openEntry',{file}),mixed);
+    await q.waitForSelector('#preview .math-block mjx-container');
+    await q.waitForSelector('#preview .diagram svg');
+    assert(await q.evaluate(()=>['img','li','table','tr','.code-block','.math-block'].every(sel=>
+      document.querySelector('#preview '+sel)?.closest('[data-line]'))));
+    const row=content.slice(0,content.indexOf('第28次实验')).split('\n').length;
+    await move('jump',{line:row});await q.waitForTimeout(300);
+    for(const mode of ['source','writing','split','preview']){
+      await move('mode',mode);await q.waitForTimeout(380);
+      if(mode!=='preview') assert(await visible('.cm-line','第28次实验'),mode);
+      if(mode==='preview'||mode==='split') assert(await visible('#preview p','第28次实验'),mode);
+    }
+    // Simulate late intrinsic dimensions after the actual local engines finish.
+    const shift=()=>q.evaluate(()=>{
+      for(const sel of ['img','.math-block','.diagram']){
+        const el=document.querySelector('#preview '+sel);
+        el.style.marginBottom=(parseFloat(el.style.marginBottom||'0')+350)+'px';
+      }
+    });
+    await shift();await q.waitForTimeout(250);
+    assert(await visible('#preview p','第28次实验'),'异步布局校正');
+    await q.locator('#reading').hover();
+    await q.mouse.wheel(0,1300);await q.waitForTimeout(320);
+    assert(!await visible('#preview p','第28次实验'),'主动滚动释放校正');
+    await shift();await q.waitForTimeout(250);
+    assert(!await visible('#preview p','第28次实验'),'后续布局不得跳回');
+    assert.deepEqual(ctx.errors,[]);
+    console.log('✓ 同章内指定段落四模式可见，图像、公式与 Mermaid 布局变化后校正并响应主动滚动');
   }finally{await ctx.cleanup();tmp.clear();}
 }
 run().catch(e=>{console.error(e);process.exitCode=1;});

@@ -17,6 +17,7 @@ import {sidebar} from './sidebar.mjs';
 import {readerFind} from './reader-find.mjs';
 import {findIn,searchExtension} from './find.mjs';
 import {output} from './output.mjs';
+import {DocumentPosition} from './position.mjs';
 import {Place,headingBefore,sectionFolding,revealAt,foldCurrent,unfoldAll} from './reading.mjs';
 
 const modeNames={writing:'写作',source:'源码',preview:'阅读',split:'分栏'};
@@ -27,11 +28,12 @@ const defaults={
 let rereading=false;
 let doc,view,clean,side,prefs={...defaults},nativeDark=false;
 let dirty=false,cellDirty=false,mode='writing',lastEdit='writing',loading=false,autosaveBlocked=false;
-let draftTimer,statsTimer,previewTimer,saveTimer,positionFrame,syncFrame,activeSave,previewVersion=0;
+let draftTimer,statsTimer,previewTimer,saveTimer,positionFrame,activeSave,previewVersion=0;
 const presentation=new Compartment();
 const stats={};
 const preview=$('preview'), reading=$('reading');
-const place=new Place({doc:()=>doc,prefs:()=>prefs,view:()=>view,mode:()=>mode,jump:h=>h.line?jump(h):goHeading(h)});
+const position=new DocumentPosition({view:()=>view,mode:()=>mode,model:()=>model(),reading,preview,changed:()=>track()});
+const place=new Place({position,doc:()=>doc,prefs:()=>prefs,view:()=>view,mode:()=>mode,jump:h=>h.line?jump(h):goHeading(h)});
 const model=()=>view.state.field(modelField);
 const snapshot=()=>pendingText(view.state.doc.toString());
 window.studioSnapshot=snapshot;
@@ -61,14 +63,14 @@ function appearance(rerender=false) {
   })) body.style.setProperty('--'+key,value);
   configureRenderer({id:doc.id,remote:prefs.remote,dark,engine:prefs.engine,numberEquations:prefs.numberEquations});
   if (rerender && view) {
-    const scroll=view.scrollDOM.scrollTop;
+    const anchor=position.capture();
     if (mode==='writing') {
       view.dispatch({effects:presentation.reconfigure([])});
       view.dispatch({effects:presentation.reconfigure(modeExtension())});
     }
     view.requestMeasure();
     if (mode==='preview'||mode==='split') paintPreview();
-    requestAnimationFrame(()=>view.scrollDOM.scrollTop=scroll);
+    position.restore(anchor);
   }
 }
 function modeExtension() {
@@ -171,6 +173,7 @@ function updateOutline() {
 function onEdit(update) {
   if (loading || !view) return;
   if (update.docChanged) {
+    position.cancel();
     updateDirty();
     clearTimeout(statsTimer);
     statsTimer=setTimeout(()=>{calculateStats();updateOutline();},110);
@@ -197,50 +200,31 @@ function track(selection=false) {
     $('position').textContent=mode==='preview'?'':from!==to?'已选择 '+(to-from)+' 个字符':
       mode==='writing'?'':'第 '+line.number+' 行，第 '+(head-line.from+1)+' 列';
     const list=model().headings;
-    let pos=head;
-    if (mode==='preview') {
-      side.select(place.previewIndex());return;
-    }
-    if (!selection) {
-      const height=view.scrollDOM.scrollTop+Math.min(85,view.scrollDOM.clientHeight/4);
-      pos=view.lineBlockAtHeight(height).from;
-    }
-    side.select(headingBefore(list,pos));
+    side.select(selection && mode!=='preview'?headingBefore(list,head):position.currentIndex());
   });
 }
 async function paintPreview() {
   if (mode!=='preview' && mode!=='split') return;
   const id=++previewVersion,top=reading.scrollTop;
   preview.innerHTML=renderMarkdown(view.state.doc.toString(),model());
-  place.previewHeaders=[...preview.querySelectorAll('h1[id],h2[id],h3[id],h4[id],h5[id],h6[id]')];
+  position.index.rebuild(preview);
   reading.scrollTop=top;
   await enhance(preview);
-  if (previewVersion===id) {readerFind.refresh();track();}
+  if (previewVersion===id) {readerFind.refresh();position.reflow();track();}
 }
 function goTo(pos,focus=true) {
   const at=Math.max(0,Math.min(view.state.doc.length,pos));
-  if (mode==='preview') {
-    const line=view.state.doc.lineAt(at).number;
-    const blocks=[...preview.querySelectorAll('[data-line]')];
-    const node=blocks.reverse().find(el=>+el.dataset.line<=line);
-    if (node) node.scrollIntoView({block:'start'});
-    else reading.scrollTop=0;
-    return;
-  }
+  const anchor={line:view.state.doc.lineAt(at).number,offset:35};
+  if (mode==='preview') {position.restore(anchor);return;}
   view.dispatch({selection:{anchor:at},effects:[...revealAt(view.state,at),EditorView.scrollIntoView(at,{y:'start',yMargin:35})]});
+  position.restore(anchor);
   if (focus) view.focus();
   track(true);
 }
 function goHeading(heading) {
   if (!heading) return;
-  if (mode==='preview' || mode==='split') {
-    const node=preview.querySelector('#'+CSS.escape(heading.id));
-    if (node) node.scrollIntoView({block:'start'});
-  }
-  if (mode!=='preview') {
-    const line=view.state.doc.lineAt(heading.from);
-    goTo(heading.from+(line.text.match(/^#{1,6}[ \t]*/)?.[0].length||0));
-  }
+  const line=view.state.doc.lineAt(heading.from);
+  goTo(heading.from+(line.text.match(/^#{1,6}[ \t]*/)?.[0].length||0));
   side.select(model().headings.indexOf(heading),true);
 }
 function jump({line,anchor}) {
@@ -267,22 +251,13 @@ function follow(href) {
   if (target) target.scrollIntoView({block:'start'});
   else notice('未找到对应的标题');
 }
-function syncScroll(fromEditor) {
-  if (mode!=='split'||syncFrame) return;
-  const source=fromEditor?view.scrollDOM:reading,target=fromEditor?reading:view.scrollDOM;
-  syncFrame=requestAnimationFrame(()=>{
-    const fraction=source.scrollTop/Math.max(1,source.scrollHeight-source.clientHeight);
-    target.scrollTop=fraction*Math.max(0,target.scrollHeight-target.clientHeight);
-    syncFrame=requestAnimationFrame(()=>syncFrame=0);
-  });
-}
 function setMode(next,persist=true) {
   if (!Object.hasOwn(modeNames,next)) return;
   flushCell();
   const previous=mode;
   if (next!=='preview') readerFind.close();
-  const oldScroller=mode==='preview'?reading:view?.scrollDOM;
-  const ratio=oldScroller?oldScroller.scrollTop/Math.max(1,oldScroller.scrollHeight-oldScroller.clientHeight):0;
+  const anchor=view?position.capture():null;
+  position.cancel();
   mode=next;
   if (mode!=='preview') lastEdit=mode;
   document.body.dataset.view=mode;
@@ -290,22 +265,18 @@ function setMode(next,persist=true) {
   $('sourceBtn').classList.toggle('selected',mode==='source');
   if (view && previous!==mode) view.dispatch({effects:presentation.reconfigure(modeExtension())});
   if (view && (mode==='split'||mode==='preview')) paintPreview().catch(report);
-  else preview.replaceChildren();
+  else {preview.replaceChildren();position.index.clear();}
   if (persist) setPreferences({mode});
   if (view) {
     if (mode!=='preview') view.focus();
-    requestAnimationFrame(()=>{
-      if (!view) return;
-      const scroller=mode==='preview'?reading:view.scrollDOM;
-      if (previous!==mode) scroller.scrollTop=ratio*Math.max(0,scroller.scrollHeight-scroller.clientHeight);
-      track();
-    });
+    position.restore(anchor);
+    track();
   }
 }
 
 
 function loadFile(data,first=false) {
-  place.end();
+  place.end();position.cancel();
   readerFind.close();
   loading=true;
   resetCell();
@@ -337,11 +308,12 @@ function loadFile(data,first=false) {
     EditorView.updateListener.of(onEdit),
     EditorView.domEventHandlers({
       paste:e=>onPaste(e), drop:e=>e.dataTransfer?.files?.length>0,
-      scroll:()=>{track();syncScroll(true);return false;}
+      scroll:()=>{track();if (view)position.scrolled(true);return false;}
     })
   ];
   const state=EditorState.create({doc:text,extensions});
   view=new EditorView({state,parent:$('editor')});
+  position.attach();
   clean=state.doc;
   loading=false;
   updateDirty(true);metadata();
@@ -618,7 +590,7 @@ document.addEventListener('keydown',e=>{
     e.preventDefault();closeSearchPanel(view);view.focus();
   }
 });
-reading.addEventListener('scroll',()=>{if(mode==='preview')track();else syncScroll(false);},{passive:true});
+reading.addEventListener('scroll',()=>{if(mode==='preview')track();if(view)position.scrolled(false);},{passive:true});
 window.addEventListener('pagehide',()=>place.end());
 window.addEventListener('blur',()=>{place.remember();closePop();if(dirty && !loading) native.draft(doc.id,snapshot());});
 let dragCounter=0;

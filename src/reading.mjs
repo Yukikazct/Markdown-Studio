@@ -4,11 +4,9 @@ import {modelField} from './live.mjs';
 import {icon} from './icons.mjs';
 import {$,notice,dialog} from './ui.mjs';
 
-export function headingBefore(list,pos) {
-  let lo=0,hi=list.length;
-  while (lo<hi) {const mid=(lo+hi)>>1;if(list[mid].from<=pos)lo=mid+1;else hi=mid;}
-  return list.length?Math.max(0,lo-1):-1;
-}
+import {headingBefore,resolveLine} from './position.mjs';
+export {headingBefore};
+
 const foldableSection=foldService.of((state,from,to)=>{
   const list=state.field(modelField).headings;
   const h=list[headingBefore(list,from)];
@@ -61,13 +59,13 @@ function record(file,patch) {
   } catch {}
 }
 export class Place {
-  constructor({doc,prefs,view,mode,jump}) {
-    Object.assign(this,{doc,prefs,view,mode,jump});
+  constructor({doc,prefs,view,mode,jump,position}) {
+    Object.assign(this,{doc,prefs,view,mode,jump,position});
     this.stars=new Set();
     this.index=-1;
     this.restoreId=0;
     this.file=null;
-    this.previewHeaders=[];
+    this.lastSaved=null;
     this.restoring=false;
     this.enabled=false;
   }
@@ -78,7 +76,7 @@ export class Place {
     const value=this.file?entries().find(item=>item.file===this.file):null;
     this.stars=new Set(value?.stars||[]);
     this.index=-1;
-    this.previewHeaders=[];
+    this.lastSaved=null;
     this.pending=this.prefs().resume ? value?.position:null;
     this.restoring=!!this.pending;
     this.enabled=true;
@@ -86,6 +84,7 @@ export class Place {
   repath(path) {
     if (this.file===path) return;
     this.file=path;
+    this.lastSaved=null;
     record(path,{stars:[...this.stars]});
   }
   watch(index) {
@@ -115,25 +114,11 @@ export class Place {
     clearTimeout(this.timer);
     const v=this.view();
     if (!this.file || !this.enabled || !v || !this.prefs().resume || this.restoring) return;
-    const reading=this.mode()==='preview';
-    const scroller=reading?$('reading'):v.scrollDOM;
-    const top=scroller.scrollTop;
-    const list=v.state.field(modelField).headings;
-    let line=1,offset=0;
-    if (reading) {
-      const rootTop=scroller.getBoundingClientRect().top;
-      const elements=[...$('preview').querySelectorAll('[data-line]')];
-      const item=elements.findLast(el=>el.getBoundingClientRect().top<=rootTop+70);
-      if (item) {line=Number(item.dataset.line)||1;offset=item.getBoundingClientRect().top-rootTop;}
-    } else {
-      // Anchor to the first visible section even when the top margin is a blank line.
-      const block=v.lineBlockAtHeight(Math.max(0,top-v.documentPadding.top+70));
-      line=v.state.doc.lineAt(block.from).number;
-      offset=block.top+v.documentPadding.top-top;
-    }
-    const section=list[headingBefore(list,v.state.doc.line(Math.max(1,Math.min(line,v.state.doc.lines))).from)];
-    const delta=section?line-v.state.doc.lineAt(section.from).number:0;
-    const position=top<28?null:{line,section:section?.id,delta,offset};
+    const anchor=this.position.capture();
+    const position=anchor.edge==='start'?null:anchor;
+    const key=JSON.stringify(position);
+    if (key===this.lastSaved)return;
+    this.lastSaved=key;
     record(this.file,{position,stars:[...this.stars]});
   }
   end() {this.remember();this.enabled=false;this.restoreId++;}
@@ -143,32 +128,11 @@ export class Place {
     if (!saved || this.doc().line || this.doc().anchor) {this.restoring=false;return;}
     const view=this.view();
     const {doc}=view.state;
-    const h=view.state.field(modelField).headings.find(entry=>entry.id===saved.section);
-    const requested=h?doc.lineAt(h.from).number+saved.delta:saved.line;
-    const line=doc.line(Math.max(1,Math.min(requested,doc.lines)));
-    const reading=this.mode()==='preview';
-    const frame=()=>new Promise(resolve=>requestAnimationFrame(resolve));
-    await frame();
+    const line=doc.line(resolveLine(doc,view.state.field(modelField).headings,saved));
     if (id!==this.restoreId) return;
-    if (reading) {
-      const root=$('reading');
-      const element=[...$('preview').querySelectorAll('[data-line]')].findLast(el=>+el.dataset.line<=line.number);
-      if (element) root.scrollTop+=element.getBoundingClientRect().top-root.getBoundingClientRect().top-saved.offset;
-    } else {
-      view.dispatch({selection:{anchor:line.from},effects:EditorView.scrollIntoView(line.from,{y:'start',yMargin:0})});
-      await frame();await frame();
-      if (id!==this.restoreId) return;
-      view.scrollDOM.scrollTop=view.lineBlockAt(line.from).top+view.documentPadding.top-saved.offset;
-    }
+    if (this.mode()!=='preview')view.dispatch({selection:{anchor:line.from},effects:EditorView.scrollIntoView(line.from,{y:'start'})});
+    this.position.restore(saved);
     this.restoring=false;
-  }
-  previewIndex() {
-    const root=$('reading');
-    const top=root.getBoundingClientRect().top;
-    const list=this.previewHeaders;
-    let lo=0,hi=list.length;
-    while(lo<hi) {const mid=(lo+hi)>>1;if(list[mid].getBoundingClientRect().top<top+70)lo=mid+1;else hi=mid;}
-    return list.length?Math.max(0,lo-1):-1;
   }
   toggle(h=this.view().state.field(modelField).headings[this.index]) {
     if (!h) return notice('当前文稿没有标题');

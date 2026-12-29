@@ -29,7 +29,7 @@ export async function output(doc,raw,type,options) {
   }
   await Promise.all(tasks);
   for (const el of root.querySelectorAll('[data-line],[data-tex],[data-graph],[data-rendered]')) {
-    for(const key of ['line','tex','graph','rendered']) delete el.dataset[key];
+    for(const key of ['line','endLine','tex','graph','rendered']) delete el.dataset[key];
   }
   const katex=root.querySelector('.katex')?styleText('katex.min.css'):'';
   const css=styleText('article.css')+

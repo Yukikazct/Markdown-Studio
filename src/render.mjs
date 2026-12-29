@@ -82,19 +82,22 @@ md.block.ruler.before('fence','studio_block',(s,i,end,silent)=>{
   s.line=j+1;
   return true;
 },{alt:['paragraph','reference','blockquote','list']});
-md.renderer.rules.contents=(_t,_i,_opts,env)=>contentsHtml(env.headings||[]);
+const sourceAttrs=t=>' data-line="'+(t.map[0]+1)+'" data-end-line="'+t.map[1]+'"';
+md.renderer.rules.contents=(t,i,_opts,env)=>contentsHtml(env.headings||[]).replace('<nav','<nav'+sourceAttrs(t[i]));
+md.renderer.rules.code_block=(t,i)=>'<pre'+sourceAttrs(t[i])+'><code>'+esc(t[i].content)+'</code></pre>\n';
+md.renderer.rules.html_block=(t,i)=>t[i].content.replace(/^(\s*<[a-z][\w-]*)(?=[\s>])/i,'$1'+sourceAttrs(t[i]));
 md.renderer.rules.equation=(t,i,_opts,env)=>{
   // A quote or list can contain math that has no top-level document entry.
   // Match by its own source offset to avoid shifting every following equation.
   const eq=env.equations?.get(t[i].meta.from);
   const tex=blockTeX(t[i].content)??t[i].content;
   const html=eq?equationHTML(eq,env.labels):mathHTML(resolveReferences(tex,env.labels),true);
-  return '<div data-line="'+(t[i].map[0]+1)+'">'+html+'</div>\n';
+  return '<div'+sourceAttrs(t[i])+'>'+html+'</div>\n';
 };
-md.renderer.rules.metadata=(t,i)=>'<pre class="metadata">'+esc(t[i].content)+'</pre>\n';
+md.renderer.rules.metadata=(t,i)=>'<pre class="metadata"'+sourceAttrs(t[i])+'>'+esc(t[i].content)+'</pre>\n';
 md.renderer.rules.simple_table=(t,i)=>{
   const {rows,align}=parseTable(t[i].content);
-  return '<table><tbody>'+rows.slice(1).map(row=>'<tr>'+row.map((val,c)=>
+  return '<table'+sourceAttrs(t[i])+'><tbody>'+rows.slice(1).map((row,j)=>'<tr data-line="'+(t[i].map[0]+j+2)+'">'+row.map((val,c)=>
     '<td align="'+align[c]+'">'+md.renderInline(val)+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
 };
 md.core.ruler.after('inline','studio_tokens',s=>{
@@ -105,7 +108,17 @@ md.core.ruler.after('inline','studio_tokens',s=>{
       const entry=headings[h++];
       if (entry) t.attrSet('id',entry.id);
     }
-    if (t.map && t.level===0 && t.type!=='inline') t.attrSet('data-line',String(t.map[0]+1));
+    if (t.map && t.type!=='inline' && t.nesting!==-1 && !/^(thead|tbody)_open$/.test(t.type)) {
+      t.attrSet('data-line',String(t.map[0]+1));
+      t.attrSet('data-end-line',String(t.map[1]));
+    }
+    if (t.map && t.type==='inline' && t.children) {
+      let line=t.map[0]+1;
+      for (const child of t.children) {
+        if (child.type==='image') child.attrSet('data-line',String(line));
+        if (child.type==='softbreak' || child.type==='hardbreak') line++;
+      }
+    }
     if (t.type==='th_open'||t.type==='td_open') {
       const align=t.attrGet('style')?.match(/text-align:\s*(left|center|right)/);
       if (align) t.attrSet('align',align[1]);
@@ -130,7 +143,7 @@ export function codeHtml(source,lang='') {
   }
   return '<pre class="hljs"><code>'+value+'</code>'+(language?'<span class="lang-label">'+esc(language)+'</span>':'')+'</pre>';
 }
-md.renderer.rules.fence=(t,i)=>'<div class="code-block" data-line="'+(t[i].map[0]+1)+'">'+codeHtml(t[i].content.replace(/\n$/,''),t[i].info)+'</div>\n';
+md.renderer.rules.fence=(t,i)=>'<div class="code-block"'+sourceAttrs(t[i])+'>'+codeHtml(t[i].content.replace(/\n$/,''),t[i].info)+'</div>\n';
 
 export function imageUrl(src) {
   if (!src) return '';
@@ -143,7 +156,7 @@ export function sanitize(raw) {
   const safe=DOMPurify.sanitize(raw,{
     USE_PROFILES:{html:true},FORBID_TAGS:['style','script','form','textarea','button','audio','video','iframe','object','embed','base','meta','link','source','picture','template','select','option'],
     FORBID_ATTR:['style','srcset','autofocus','formaction','ping','contenteditable','tabindex','accesskey','name','autoplay','target','is'],
-    ALLOW_DATA_ATTR:false, ADD_ATTR:['data-tex','data-graph','data-line']
+    ALLOW_DATA_ATTR:false, ADD_ATTR:['data-tex','data-graph','data-line','data-end-line']
   });
   const template=document.createElement('template');
   template.innerHTML=safe;
