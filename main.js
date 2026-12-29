@@ -129,10 +129,10 @@ async function writeCopy(c,doc,dest,request,force=false) {
   const result=await saveImages(c,dest,text,images);
   if (!result) return null;
   try {
+    if (result.changes.length && alive(c) && await c.win.webContents.executeJavaScript('window.studioSnapshot()')!==text)
+      throw Error('复制图片期间出现新编辑，已保留当前内容。请重新保存。');
     if (!alive(c) || id!==c.doc.id || findOpen(dest,c))
       throw Error('文稿或保存位置已改变，请重新保存。');
-    if (result.changes.length && await c.win.webContents.executeJavaScript('window.studioSnapshot()')!==text)
-      throw Error('复制图片期间出现新编辑，已保留当前内容。请重新保存。');
     const info=doc.save({id:doc.id,text:result.text,dest,force,asUtf8});
     return {...result,info};
   } catch (error) {result.rollback();throw error;}
@@ -258,7 +258,7 @@ async function reopenEncoding(c,encoding) {
         const dest=result.filePath+(path.extname(result.filePath)?'':'.md');
         if (findOpen(dest) || actualPath(dest)===actualPath(file))
           throw Error('请选择原文稿及其他已打开文稿以外的文件名。');
-        const copy=new Document({text});
+        const copy=original.detachedCopy();
         const data=await c.win.webContents.executeJavaScript('window.studioSaveData()');
         if (data.text!==text || !await writeCopy(c,copy,dest,{...data,asUtf8:true})) return;
       }

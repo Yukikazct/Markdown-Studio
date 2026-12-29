@@ -54,7 +54,9 @@ async function run(){
     await prompt(1,file);await menu('Big5');assert.equal(await snapshot(),changed);
     assert.deepEqual(fs.readFileSync(file),bytes);
     await prompt(1,copy);await menu('Big5');await waitText(normalized);
-    assert.equal(fs.readFileSync(copy,'utf8').replace(/\r\n?/g,'\n'),changed);
+    const savedCopy=fs.readFileSync(copy,'utf8');
+    assert.equal(savedCopy.replace(/\r\n?/g,'\n'),changed);
+    assert.deepEqual(savedCopy.match(/\r\n|[\r\n]/g),original.match(/\r\n|[\r\n]/g));
     assert.deepEqual(fs.readFileSync(file),bytes);
     assert.equal(await p.innerText('#fileName'),path.basename(file));
     assert(await p.locator('#unsaved').isHidden());

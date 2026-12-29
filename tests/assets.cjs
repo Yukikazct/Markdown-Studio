@@ -40,6 +40,22 @@ async function run(){
     assert(!fs.readdirSync(dir).some(name=>name.startsWith('.studio-')));
     assert.equal(await ctx.snapshot(),source);assert.equal(fs.readFileSync(file,'utf8'),source);
     console.log('✓ 文稿落盘失败时回滚新图片和临时目录');
+    const concurrent=path.join(dir,'保存中.md');
+    await ctx.app.evaluate(({dialog},filePath)=>{
+      dialog.showSaveDialog=()=>new Promise(resolve=>{
+        globalThis.finishSheet=()=>resolve({filePath,canceled:false});
+      });
+    },concurrent);
+    await ctx.page.evaluate(()=>{window.pendingResult=window.markdownStudio.request('save',{...window.studioSaveData(),saveAs:true});});
+    for (let i=0;i<40 && !await ctx.app.evaluate(()=>!!globalThis.finishSheet);i++)await ctx.page.waitForTimeout(30);
+    await ctx.page.keyboard.press('Meta+ArrowDown');
+    await ctx.page.keyboard.insertText('临时新增内容');
+    await ctx.app.evaluate(()=>globalThis.finishSheet());
+    assert.match((await ctx.page.evaluate(()=>window.pendingResult)).error,/新编辑/);
+    assert(!fs.existsSync(concurrent));assert(!fs.existsSync(path.join(dir,'保存中.assets')));
+    assert((await ctx.snapshot()).endsWith('临时新增内容'));
+    await ctx.page.keyboard.press('Meta+z');await ctx.page.waitForFunction(text=>window.studioSnapshot()===text,source);
+    console.log('✓ 另存期间继续编辑时保留新内容并回滚图片');
     await choose(dest);
     await ctx.action('saveAs');
     await ctx.page.waitForFunction(name=>document.querySelector('#fileName').textContent===name,path.basename(dest));

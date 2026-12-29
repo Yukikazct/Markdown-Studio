@@ -3,7 +3,8 @@
 const fs=require('node:fs');
 const path=require('node:path');
 const {actualPath,within,imageFile}=require('./document');
-const {allowed,resolveLink}=require('./library');
+const {pipeline}=require('node:stream/promises');
+const {allowed,resolveLink,imageFilename}=require('./library');
 
 class ImageProblem extends Error {
   constructor(name,reason) {
@@ -31,7 +32,7 @@ function sourcesFor(ctx,text,refs) {
         to>text.length || text.slice(from,to)!==raw) throw Error('图片引用位置有变，请重新保存。');
     const url=imagePath(ref);
     if (!url || /^(?:[a-z][\w+.-]*:|[\\/#?])/i.test(url)) continue;
-    const [name]=url.split(/[?#]/);
+    const name=imageFilename(url);
     let decoded=name;
     try {decoded=decodeURIComponent(name);} catch {}
     if (path.isAbsolute(decoded)) throw new ImageProblem(raw,'不是相对图片路径');
@@ -39,11 +40,13 @@ function sourcesFor(ctx,text,refs) {
     try {
       const real=actualPath(source);
       if (!allowed(ctx,real)) throw new ImageProblem(raw,'超出当前允许读取的目录');
-      if (!imageFile.test(source) || !imageFile.test(real) || !fs.statSync(real).isFile())
+      const stat=fs.statSync(real);
+      if (!imageFile.test(source) || !imageFile.test(real) || !stat.isFile())
         throw new ImageProblem(raw,'不是支持的图片文件');
       fs.accessSync(real,fs.constants.R_OK);
-      if (!files.has(real)) files.set(real,[]);
-      files.get(real).push({...ref,suffix:url.slice(name.length)});
+      const key=stat.dev+'-'+stat.ino;
+      if (!files.has(key)) files.set(key,{file:real,stat,uses:[]});
+      files.get(key).uses.push({...ref,suffix:url.slice(name.length)});
     } catch(error) {
       if (error instanceof ImageProblem) throw error;
       throw new ImageProblem(raw,'不存在或无法读取');
@@ -52,8 +55,8 @@ function sourcesFor(ctx,text,refs) {
   return files;
 }
 function replacements(text,refs,url) {
-  return refs.flatMap(({from,to,uses,title,suffix})=>{
-    const src=url+suffix;
+  return refs.flatMap(({from,to,uses,title,suffix,html})=>{
+    const src=url+(html?suffix.replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll("'","&#39;"):suffix);
     if (!uses) return [{from,to,insert:src}];
     // A definition shared with ordinary links must retain its old URL.
     if (!Array.isArray(uses) || (title && !text.slice(to).trimStart().startsWith(title)))
@@ -92,7 +95,7 @@ async function prepareAssets(ctx,dest,text,refs=[]) {
   let madeDir=false,dirStat,stage;
   function rollback(){
     // Only remove files that we actually created, even if a directory was swapped.
-    if (!sameFile(dirStat,lstat(dir))) return;
+    if (!dirStat || !sameFile(dirStat,lstat(dir))) return;
     for (const [name,stat] of created) {
       if (sameFile(stat,lstat(name))) fs.unlinkSync(name);
     }
@@ -105,12 +108,21 @@ async function prepareAssets(ctx,dest,text,refs=[]) {
     if (lstat(dir) && !lstat(dir).isDirectory()) throw Error('图片目录已被文件或符号链接占用。');
     stage=fs.mkdtempSync(path.join(base,'.studio-images-'));
     const staged=[];
-    for (const [file,uses] of files) {
+    for (const {file,uses,stat} of files.values()) {
       const tmp=path.join(stage,String(staged.length));
       try {
-        await fs.promises.copyFile(file,tmp,fs.constants.COPYFILE_EXCL);
+        const handle=await fs.promises.open(file,fs.constants.O_RDONLY|fs.constants.O_NOFOLLOW|fs.constants.O_NONBLOCK);
+        try {
+          const now=await handle.stat();
+          if(!sameFile(stat,now) || !now.isFile() || !allowed(ctx,file))
+            throw new ImageProblem(uses[0].raw,'在复制前发生变化');
+          await pipeline(handle.createReadStream({autoClose:false}),fs.createWriteStream(tmp,{flags:'wx'}));
+          const final=await handle.stat();
+          if (final.mtimeMs!==now.mtimeMs || final.size!==now.size)
+            throw new ImageProblem(uses[0].raw,'在复制过程中发生变化');
+        } finally {await handle.close();}
       } catch(error) {
-        if (['ENOENT','EPERM','EACCES'].includes(error.code))
+        if (['ENOENT','EPERM','EACCES','ELOOP','EISDIR','EIO'].includes(error.code))
           throw new ImageProblem(uses[0].raw,'不存在或无法读取');
         throw error;
       }
@@ -137,6 +149,7 @@ async function prepareAssets(ctx,dest,text,refs=[]) {
       const url=encoded(folder)+'/'+encoded(path.basename(candidate));
       changes.push(...replacements(text,uses,url));
     }
+    fs.rmSync(stage,{recursive:true});stage=null;
     return {text:patch(text,changes),changes,rollback};
   } catch(error) {rollback();throw error;}
   finally {if(stage)fs.rmSync(stage,{force:true,recursive:true});}

@@ -65,3 +65,29 @@ test('图片访问限制覆盖相对越界、源和目标符号链接及无效�
   assert.deepEqual(fs.readdirSync(backup),['笔记副本.assets']);
   assert.equal(fs.readFileSync(path.join(source,'图.png'),'utf8'),'图片');
 });
+
+test('文件别名去重，保留 URL 参数、锚点和文件名里的特殊字符',async t=>{
+  const {source,backup,save}=fixture(t);
+  fs.linkSync(path.join(source,'图.png'),path.join(source,'图别名.png'));
+  fs.writeFileSync(path.join(source,'#图(二).svg'),'第二张');
+  fs.writeFileSync(path.join(source,'图#三.png'),'第三张');
+  const text='![一](图.png?版本=1) ![同图](图别名.png) ![二](%23图%28二%29.svg#panel) ![三](图#三.png)';
+  const plan=await save(text);
+  assert.equal(fs.readdirSync(path.join(backup,'笔记副本.assets')).length,3);
+  assert.equal(plan.text,'![一](笔记副本.assets/图.png?版本=1) ![同图](笔记副本.assets/图.png) ![二](笔记副本.assets/%23图%28二%29.svg#panel) ![三](笔记副本.assets/图%23三.png)');
+  plan.rollback();
+});
+test('检查后被替换的图片不会读取，也不留下副本',async t=>{
+  const {source,backup,save}=fixture(t);
+  const sourceFile=path.join(source,'图.png');
+  const originalOpen=fs.promises.open;
+  t.mock.method(fs.promises,'open',async function(file,...args){
+    if(file===sourceFile){
+      fs.renameSync(file,file+'.old');
+      fs.writeFileSync(file,'临时替换的文件');
+    }
+    return originalOpen.call(this,file,...args);
+  });
+  await assert.rejects(save('![](图.png)'),/发生变化/);
+  assert.deepEqual(fs.readdirSync(backup),[]);
+});

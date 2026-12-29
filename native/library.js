@@ -62,13 +62,21 @@ async function searchLibrary(ctx, {query, fullText}) {
   }
   return result;
 }
+function imageFilename(url) {
+  const [pathPart]=url.split(/[?#]/);
+  let decoded=pathPart;
+  try {decoded=decodeURIComponent(pathPart);} catch {}
+  // Preserve literal # or ? in a filename like 图#1.png. URL suffixes
+  // following a complete image filename do not belong to the disk path.
+  return imageFile.test(decoded)?pathPart:url;
+}
 async function imageResponse(contexts, request) {
   try {
     const url = new URL(request.url);
     const ctx = [...contexts.values()].find(c=>c.doc.id === url.hostname);
     if (!ctx) throw Error();
     const link = url.searchParams.get('path');
-    const target=resolveLink(ctx,/^file:/i.test(link)?link:link.split(/[?#]/)[0]);
+    const target=resolveLink(ctx,/^file:/i.test(link)?link:imageFilename(link));
     if (!imageFile.test(target) || (!allowed(ctx,target) && !ctx.images.has(target))) throw Error();
     const ext = path.extname(target).slice(1).toLowerCase();
     const type = ({jpg:'jpeg',svg:'svg+xml',ico:'x-icon',tif:'tiff'})[ext] || ext;
@@ -102,4 +110,4 @@ function insertImage(ctx, {file, data, name}) {
   atomicWrite(dest,buffer);
   return path.relative(base,dest);
 }
-module.exports = {allowed, resolveLink, listFiles, searchLibrary, imageResponse, insertImage};
+module.exports = {allowed, resolveLink, imageFilename, listFiles, searchLibrary, imageResponse, insertImage};

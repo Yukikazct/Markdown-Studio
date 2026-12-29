@@ -66,7 +66,13 @@ function restoreLines(base, text) {
 
 function encode(base, text, asUtf8 = false) {
   const encoding = asUtf8 ? 'utf8' : base.encoding;
-  const raw = restoreLines(asUtf8 ? {...base, mixed:null} : base, text);
+  let raw;
+  try {raw=restoreLines(base,text);}
+  catch(error) {
+    // Retain the existing UTF-8 escape hatch for very large mixed-ending diffs.
+    if (!asUtf8 || !base.mixed) throw error;
+    raw=restoreLines({...base,mixed:null},text);
+  }
   const data = iconv.encode(raw, encoding);
   if (iconv.decode(data, encoding, {stripBOM:false}) !== raw) {
     throw Error('有些字符无法用原编码保存。请选择「文件 → 另存为 UTF-8 副本」。');
@@ -122,6 +128,13 @@ class Document {
       encoding:formats[encoding].label + (bom.length && encoding === 'utf8' ? ' BOM' : ''),
       eol:mixed ? '混合' : eolName[newline], recovery:this.recovery
     };
+  }
+  detachedCopy() {
+    const copy=new Document();
+    // The base is replaced, never mutated, when either document is saved.
+    copy.bytes=this.bytes;
+    copy.base=this.base;
+    return copy;
   }
   changedOnDisk() {
     if (!this.file) return false;

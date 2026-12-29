@@ -110,3 +110,16 @@ test('文件树操作不会覆盖同名文件或写到根目录以外', t=>{
   assert(fs.existsSync(renamed));
   assert(!fs.existsSync(blank));
 });
+
+test('独立 UTF-8 副本保留混合行尾和尾部空格，源文稿仍按原编码保存', t=>{
+  const raw='繁體中文  \r\n第一行\n第二行\r結尾';
+  const bytes=iconv.encode(raw,'big5');
+  const {file,second}=fixture(t,bytes);
+  const source=new Document({file,encoding:'big5'}),copy=source.detachedCopy();
+  assert.notEqual(source.id,copy.id);assert.equal(copy.file,null);
+  copy.save({id:copy.id,text:source.base.text+' 📝',dest:second,asUtf8:true});
+  assert.equal(fs.readFileSync(second,'utf8'),raw+' 📝');
+  assert.equal(source.info().encoding,'Big5');assert.equal(copy.info().encoding,'UTF-8');
+  assert.deepEqual(fs.readFileSync(file),bytes);
+  assert.equal(source.changedOnDisk(),false);
+});
