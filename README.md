@@ -9,11 +9,19 @@
 <p align="center">
   <a href="https://github.com/Yukikazct/Markdown-Studio/releases/latest"><strong>下载 macOS 版</strong></a> ·
   <a href="docs/使用说明.md">使用说明</a> ·
+  <a href="docs/开发与验收.md">开发与验收</a> ·
   <a href="示例/读懂正态分布.md">示例文稿</a> ·
   <a href="LICENSE">MITNC-1.1</a>
 </p>
 
 ![写作模式下的章节大纲、可编辑公式和表格](docs/writing.png)
+
+## 2.2.0 的变化
+
+- 复制为 Markdown 或 HTML 只取明确选中的内容。编辑菜单提供独立的全文复制命令。
+- 点击状态栏的编码名称，可以在原窗口重读 Big5、GB18030 和 Unicode 文稿。
+- 写作、源码、阅读和分栏按章节与段落定位。分栏编辑普通正文时只刷新相关内容。
+- 跨目录另存可自动复制被引用的本地图片，并更新副本里的相对路径。
 
 ## 安装
 
@@ -36,6 +44,7 @@
 | 操作 | 快捷键 |
 | --- | --- |
 | 保存文稿 | ⌘ S |
+| 复制选区为 Markdown / HTML | ⇧ ⌘ C 或 ⌥ ⇧ ⌘ C |
 | 切换源码 / 阅读 | ⌘ / 或 ⇧ ⌘ E |
 | 跳转到章节或行号 | ⇧ ⌘ J |
 | 添加或取消章节书签 | ⇧ ⌘ B |
@@ -67,6 +76,7 @@ npm start
 | `npm run dist` | 构建 Apple Silicon 应用、DMG 和 ZIP |
 | `npm run verify` | 挂载 DMG、解压 ZIP，验证签名、许可证和成品交互 |
 | `node tests/finder.cjs` | 通过 macOS Launch Services 测试两轮打开和退出 |
+| `npm run benchmark`、`npm run stress` | 在本机打包版上验证 54 万字符基准和双倍篇幅压力样本 |
 
 桌面测试需要可用的 macOS 图形会话。完整导出测试还需要 Pandoc、Poppler 的 `pdftotext` 和系统自带的 `unzip`。交互测试使用独立的临时文稿与应用数据目录。
 

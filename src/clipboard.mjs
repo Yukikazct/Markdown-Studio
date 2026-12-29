@@ -40,6 +40,10 @@ function fragment(range,root) {
 }
 function clean(root) {
   root.querySelectorAll('[hidden],script,style,button,.lang-label,.eq-number,svg:not(.tex svg)').forEach(el=>el.remove());
+  for (const detail of root.querySelectorAll('details:not([open])')) {
+    const summary=detail.querySelector(':scope > summary');
+    if(summary)detail.replaceWith(summary);else detail.remove();
+  }
   for (const node of root.querySelectorAll('.tex[data-tex]')) {
     const display=node.classList.contains('tex-block');
     const span=document.createElement('span');
@@ -86,6 +90,12 @@ export function selectionForCopy({view,mode,preview}) {
   if (mode==='preview' || !view.hasFocus || !view.contentDOM.contains(range.commonAncestorContainer)) return null;
   const {main,ranges}=view.state.selection;
   if (main.empty || ranges.length!==1) return null;
+  // A menu click can race selectionchange. Refuse a mismatched DOM/editor pair
+  // to avoid using a stale range, especially inside a live widget.
+  try {
+    if (view.posAtDOM(range.startContainer,range.startOffset)!==main.from ||
+        view.posAtDOM(range.endContainer,range.endOffset)!==main.to) return null;
+  } catch {return null;}
   return {kind:'editor',text:view.state.sliceDoc(main.from,main.to)};
 }
 export function copyValue({view,mode,preview,snapshot},all,html) {

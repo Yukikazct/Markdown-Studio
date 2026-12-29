@@ -41,6 +41,9 @@ async function launch({file,profile,packaged,debug=false}={}) {
   };
   const snapshot=(p=page)=>p.evaluate(()=>window.studioSnapshot());
   const cleanup=async()=>{
+    if (process.env.STUDIO_CAPTURE==='1' && !page.isClosed())
+      await page.screenshot({path:path.join(results,'last-'+path.basename(process.argv[1],'.cjs')+'.png'),
+        timeout:2500,scale:'css'}).catch(()=>{});
     await app.evaluate(({BrowserWindow})=>{for (const win of BrowserWindow.getAllWindows())win.destroy();}).catch(()=>{});
     await app.close().catch(()=>{});
   };

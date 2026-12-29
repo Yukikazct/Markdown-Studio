@@ -3,6 +3,7 @@ const fs=require('node:fs');
 const path=require('node:path');
 const {execFileSync}=require('node:child_process');
 const {setup,appRoot}=require('./harness.cjs');
+const {desktopSuite}=require('./suite.cjs');
 
 const version=process.argv[2]||require('../package.json').version;
 const dist=path.join(appRoot,'dist',version);
@@ -15,6 +16,9 @@ const asarPath=path.join('Contents','Resources','app.asar');
 const source=fs.readFileSync(path.join(raw,asarPath));
 const verify=dir=>{
   execFileSync('/usr/bin/codesign',['--verify','--strict','--deep',dir],{stdio:'inherit'});
+  const executable=path.join(dir,'Contents','MacOS','Markdown Studio');
+  const arches=execFileSync('lipo',['-archs',executable],{encoding:'utf8'}).trim();
+  assert.equal(arches,'arm64','安装包应为 Apple Silicon 原生应用');
   const file=path.join(dir,'Contents','Info.plist');
   const info=JSON.parse(execFileSync('plutil',['-convert','json','-o','-',file]));
   assert.equal(info.CFBundleIdentifier,'com.markdownstudio.app');
@@ -32,6 +36,12 @@ const verify=dir=>{
   }
 };
 try {
+  if (version===require('../package.json').version) {
+    const lock=require('../package-lock.json');
+    assert.equal(lock.version,version);assert.equal(lock.packages[''].version,version);
+    assert.equal(require('../package.json').license,'SEE LICENSE IN LICENSE');
+    assert(fs.readFileSync(path.join(appRoot,'LICENSE'),'utf8').includes('SPDX-License-Identifier: LicenseRef-MITNC-1.1'));
+  }
   verify(raw);
   execFileSync('hdiutil',['verify','-quiet',dmg],{stdio:'inherit'});
   execFileSync('hdiutil',['attach','-quiet','-nobrowse','-readonly','-mountpoint',mount,dmg],{stdio:'inherit'});
@@ -45,10 +55,9 @@ try {
   verify(app);
   console.log('✓ 解压 ZIP、签名、二进制资源一致');
   const env={...process.env,STUDIO_BINARY:path.join(app,'Contents/MacOS/Markdown Studio')};
-  for (const test of ['electron','typing','lifecycle',...(version.startsWith('2.0.')?[]:['reading','academic','edge'])]) {
-    execFileSync(process.execPath,[path.join(__dirname,test+'.cjs')],{env,stdio:'inherit',timeout:100000});
-  }
+  desktopSuite(version,env);
   const hashes=execFileSync('shasum',['-a','256',path.basename(zip),path.basename(dmg)],{cwd:dist});
   fs.writeFileSync(path.join(dist,'SHA256SUMS.txt'),hashes);
+  execFileSync('shasum',['-a','256','-c','SHA256SUMS.txt'],{cwd:dist,stdio:'inherit'});
   console.log('✓ '+version+' 成品检查完成');
 } finally {tmp.clear();}
