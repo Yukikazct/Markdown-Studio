@@ -71,3 +71,22 @@ test('章节折叠边界包括子节且排除下一同级标题',()=>{
   assert.equal(list[2].end,list[3].from-1);
   assert.equal(list[3].end,raw.length);
 });
+
+test('连续编辑段落后，折叠范围、表格、公式、标签与引用偏移等于全量解析',()=>{
+  const before=['# 笔记','$$x\\label{a}$$','第一段','## 标题','段落里有 **粗体** 和图片。','[图]: 图片.png',
+    '| 甲 | 乙 |\n| --- | --- |\n| 1 | 2 |','$$y\\label{b}$$','$$z\\label{b}$$','## 标题','尾行'].join('\n\n');
+  let text=before,model=analyze(before);
+  for(const [what,replacement] of [['尾行','尾行。'],['第一段','段'],['粗体','新内容'],['内容','替换'],['段落里','另起一段\n\n正文里'],
+          ['正文里','## 新标题'],['尾行。','尾行。\n下一行'],['下一行','### 节末'],['图片.png','新图片.svg']]){
+    const from=text.indexOf(what),to=from+what.length;
+    assert(from>=0);
+    const change=ChangeSet.of({from,to,insert:replacement},text.length);
+    text=text.slice(0,from)+replacement+text.slice(to);
+    const next=analyze(text,model,change);
+    const {tree,...expected}=analyze(text),{tree:incremental,...actual}=next;
+    assert.equal(incremental.toString(),tree.toString());
+    assert.deepEqual(actual,expected);
+    assert.equal(next.labels.get('b'),next.equations[1]);
+    model=next;
+  }
+});

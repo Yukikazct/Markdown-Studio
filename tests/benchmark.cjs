@@ -68,9 +68,10 @@ async function trial(binary,book,sequence){
     };
     const ordinary=await measure('研','#preview p[data-line="'+line+'"]','研大纲可以');
     const structural=await measure('\n\n## 新增结构标题\n\n','#preview h2[id="新增结构标题"]','新增结构标题');
+    const globalEdit=await measure('参见脚注[^note]。\n\n[^note]: 长文备注\n\n','#preview .footnotes','长文备注');
     assert.equal(fs.readFileSync(file,'utf8'),book);
     assert.deepEqual(ctx.errors,[]);
-    return {sequence,openMs,typing,typingMedianMs:round(median(typing)),chapterInSplit,ordinary,structural};
+    return {sequence,openMs,typing,typingMedianMs:round(median(typing)),chapterInSplit,ordinary,structural,globalEdit};
   }finally{await ctx.cleanup();tmp.clear();}
 }
 async function run(){
@@ -88,13 +89,15 @@ async function run(){
       openMedianMs:median(measurements.map(s=>s.openMs)),
       typingMedianMs:median(measurements.map(s=>s.typingMedianMs)),
       ordinaryLongTasksMs:measurements.flatMap(s=>s.ordinary.longTasksMs),
-      structuralLongTasksMs:measurements.flatMap(s=>s.structural.longTasksMs),measurements
+      structuralLongTasksMs:measurements.flatMap(s=>s.structural.longTasksMs),
+      globalLongTasksMs:measurements.flatMap(s=>s.globalEdit.longTasksMs),measurements
     };
     const file=path.join(results,'benchmark-'+report.version+'-'+sections+'.json');
     fs.writeFileSync(file,JSON.stringify(report,null,2)+'\n');
     console.log('基准记录',file,report.openMedianMs,report.typingMedianMs,report.ordinaryLongTasksMs);
     if(!baseline){
       assert(measurements.every(s=>s.ordinary.keptFormula),'未改动公式应保留');
+      assert(measurements.every(s=>s.chapterInSplit.includes('第 '+sections/2+' 节')),'分栏初始章节错误');
       if(sections===1200){
         assert.equal(book.length,540654);assert(report.openMedianMs<=600);
         assert(report.typingMedianMs<=8);assert(report.ordinaryLongTasksMs.every(n=>n<=50));

@@ -138,10 +138,47 @@ const extra = {
 export const liveParser=parser.configure([extra,GFM,Subscript,Superscript,Emoji]);
 export const headingType = /^(ATX|Setext)Heading([1-6])$/;
 export const specialBlocks = new Set(['Table','SimpleTable','ContentsBlock','FormulaBlock','FencedCode','CodeBlock','HorizontalRule','HTMLBlock','FrontMatter']);
+// When both parses contain the very same top-level paragraph boundaries,
+// only source offsets beyond it can change. Keep the other syntax metadata
+// immutable so undo, folding and duplicate equation labels remain consistent.
+function paragraphUpdate(previous,tree,ranges) {
+  if (ranges.length!==1)return;
+  const {fromA,toA,fromB,toB}=ranges[0];
+  function containing(tree,from,to) {
+    let block=tree.topNode.childAfter(from);
+    if(!block || block.from>from)block=tree.topNode.childBefore(from);
+    if(block?.name==='Paragraph' && block.from<=from && block.to>=to)return block;
+  }
+  const left=containing(previous.tree,fromA,toA),right=containing(tree,fromB,toB);
+  const shift=tree.length-previous.tree.length;
+  if(!left || !right || left.from!==right.from || left.to+shift!==right.to)return;
+  if (!shift)return {...previous,tree};
+  const after=left.to;
+  const headings=previous.headings.map(h=>{
+    if(h.end<after)return h;
+    if(h.from<after)return {...h,end:h.end+shift};
+    return {...h,from:h.from+shift,to:h.to+shift,end:h.end+shift};
+  });
+  const moved=new Map();
+  const relocate=item=>{
+    if(item.from<after)return item;
+    if(!moved.has(item))moved.set(item,{...item,from:item.from+shift});
+    return moved.get(item);
+  };
+  const equations=previous.equations.map(relocate);
+  const blocks=previous.blocks.map(b=>{
+    if(b.from<after)return b;
+    const next={...b,from:b.from+shift,to:b.to+shift};
+    if (b.equation)next.equation=relocate(b.equation);
+    return next;
+  });
+  const adjust=map=>new Map(Array.from(map,([key,value])=>[key,relocate(value)]));
+  return {tree,blocks,headings,equations,references:adjust(previous.references),labels:adjust(previous.labels)};
+}
 export function analyze(text, previous, changes) {
   let fragments=[];
+  const delta=[];
   if (previous && changes) {
-    const delta=[];
     changes.iterChangedRanges((fromA,toA,fromB,toB)=>delta.push({fromA,toA,fromB,toB}));
     fragments=TreeFragment.applyChanges(TreeFragment.addTree(previous.tree),delta);
   }
@@ -149,6 +186,10 @@ export function analyze(text, previous, changes) {
   sources.set(context,text);
   let tree;
   do { tree=context.advance(); } while (!tree);
+  if (previous && delta.length) {
+    const updated=paragraphUpdate(previous,tree,delta);
+    if(updated)return updated;
+  }
   const blocks=[], entries=[], references=new Map(), equations=[], labels=new Map();
   tree.iterate({enter(ref) {
     const {name,from,to}=ref;
