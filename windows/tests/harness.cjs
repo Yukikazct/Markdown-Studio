@@ -20,7 +20,7 @@ async function until(test,label,timeout=12000) {
   throw Error('Timed out: '+label);
 }
 function fixture() {
-  const profile=fs.mkdtempSync(path.join(os.tmpdir(),'Markdown Studio - '));
+  const profile=fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(),'Markdown Studio - ')));
   const files=path.join(profile,'示例');
   fs.cpSync(path.join(root,'示例'),files,{recursive:true});
   fs.writeFileSync(path.join(profile,'test-only'),'');
@@ -37,9 +37,10 @@ async function launch(exe,tmp,files=[]) {
   const errors=[], start=performance.now();
   const args=['--user-data-dir='+tmp.profile,...files];
   const child=spawn(exe,args,{stdio:'ignore',windowsHide:true,env:{...process.env,
-    WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS:'--remote-debugging-port=0 --disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows'}});
+    WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS:'--remote-debugging-port=0 --disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows'+
+      (process.env.GITHUB_ACTIONS?' --disable-gpu':'')}});
   const exit=once(child,'exit');
-  let browser,ctx;
+  let browser,ctx,phase='waiting for profile';
   async function cleanup() {
     if (browser) await browser.close().catch(()=>{});
     if (child.exitCode===null && !child.killed) child.kill();
@@ -50,13 +51,22 @@ async function launch(exe,tmp,files=[]) {
     const portFile=path.join(tmp.profile,'WebView2','EBWebView','DevToolsActivePort');
     const before=await until(async()=>{
       if (child.exitCode!==null) throw Error('Application exited early: '+child.exitCode);
-      if (!fs.existsSync(portFile)) return;
+      if (!fs.existsSync(portFile)) {
+        if (fs.existsSync(path.dirname(portFile))) phase='waiting for browser port';
+        else if (fs.existsSync(path.join(tmp.profile,'WebView2'))) phase='waiting for EBWebView';
+        return;
+      }
       const port=Number(fs.readFileSync(portFile,'utf8').split('\n')[0]);
       if (!(port>0)) return;
       const endpoint='http://127.0.0.1:'+port;
+      phase='waiting for local browser response';
       const res=await fetch(endpoint+'/json/list').catch(()=>null);
-      if (res?.ok && (await res.json()).some(p=>p.url==='https://mdstudio.invalid/index.html')) return endpoint;
-    },'WebView2 ready',25000);
+      if (res?.ok) {
+        const targets=await res.json();
+        phase='waiting for editor ('+targets.length+' targets)';
+        if (targets.some(p=>p.url==='https://mdstudio.invalid/index.html')) return endpoint;
+      }
+    },'WebView2 ready',process.env.GITHUB_ACTIONS?60000:25000);
     browser=await chromium.connectOverCDP(before,{timeout:10000});
     ctx=browser.contexts()[0];
     const pages=()=>ctx.pages().filter(p=>p.url()==='https://mdstudio.invalid/index.html');
@@ -104,6 +114,9 @@ async function launch(exe,tmp,files=[]) {
       fs.writeFileSync(path.join(results,name+'.png'),Buffer.from(png,'base64'));
     }
     return {child,exit,ctx,page,pages,request,action,snapshot,shot,windowShot,cleanup,errors,loadMs};
-  } catch(e) {await cleanup();throw e;}
+  } catch(e) {
+    console.error('WebView2 startup phase:',phase);
+    await cleanup();throw e;
+  }
 }
 module.exports={root,launch,fixture,results,until,delay};

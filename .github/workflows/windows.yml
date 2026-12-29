@@ -48,8 +48,15 @@ jobs:
         run: npm test
       - name: Check WebView2 availability
         run: |
-          $runtime = Join-Path ${env:ProgramFiles(x86)} 'Microsoft\EdgeWebView\Application'
-          if (-not (Test-Path -LiteralPath $runtime)) {
+          function Find-WebViewRuntime {
+            $roots = @(${env:ProgramFiles(x86)}, $env:ProgramFiles, $env:LOCALAPPDATA)
+            $files = foreach ($root in $roots) {
+              Get-Item (Join-Path $root 'Microsoft\EdgeWebView\Application\*\msedgewebview2.exe') -ErrorAction SilentlyContinue
+            }
+            $files | Sort-Object { [version]$_.Directory.Name } -Descending | Select-Object -First 1
+          }
+          $runtime = Find-WebViewRuntime
+          if (-not $runtime) {
             $bootstrap = Join-Path $env:RUNNER_TEMP 'MicrosoftEdgeWebview2Setup.exe'
             Invoke-WebRequest -Uri 'https://go.microsoft.com/fwlink/p/?LinkId=2124703' -OutFile $bootstrap
             $signature = Get-AuthenticodeSignature -LiteralPath $bootstrap
@@ -58,7 +65,11 @@ jobs:
             }
             $install = Start-Process -FilePath $bootstrap -ArgumentList '/silent','/install' -WindowStyle Hidden -PassThru -Wait
             if ($install.ExitCode -ne 0) { throw "WebView2 setup exited with $($install.ExitCode)." }
+            $runtime = Find-WebViewRuntime
           }
+          if (-not $runtime) { throw 'No WebView2 runtime executable was installed.' }
+          Write-Host "WebView2 runtime $($runtime.Directory.Name)"
+          "WEBVIEW2_BROWSER_EXECUTABLE_FOLDER=$($runtime.DirectoryName)" >> $env:GITHUB_ENV
       - name: Build and test Win32 applications, ZIP and sandboxed NSIS lifecycle
         run: |
           $env:STUDIO_7Z = (Get-Command 7z.exe -ErrorAction Stop).Source
