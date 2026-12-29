@@ -62,8 +62,17 @@ async function launch(exe,tmp,files=[]) {
         else if (fs.existsSync(path.join(tmp.profile,'WebView2'))) phase='waiting for EBWebView';
         return;
       }
-      const active=Number(fs.readFileSync(portFile,'utf8').split('\n')[0]);
-      if (!(active>0)) return;
+      // WebView2 creates the file before it finishes its exclusive write.
+      // Wait for both lines so a partial port number cannot target another app.
+      let address;
+      try {address=fs.readFileSync(portFile,'utf8');}
+      catch (e) {
+        if (['EBUSY','EPERM','ENOENT','EACCES'].includes(e.code)) return;
+        throw e;
+      }
+      const [number,route]=address.split(/\r?\n/);
+      const active=Number(number);
+      if (!Number.isInteger(active) || active<1 || active>65535 || !route?.startsWith('/devtools/browser/')) return;
       const endpoint='http://127.0.0.1:'+active;
       phase='waiting for local browser response';
       const res=await fetch(endpoint+'/json/list').catch(()=>null);
@@ -84,7 +93,7 @@ async function launch(exe,tmp,files=[]) {
     ctx.pages().forEach(watch);
     ctx.on('page',watch);
     const page=await until(()=>pages()[0],'first page');
-    await page.waitForFunction(()=>window.studioSnapshot && document.querySelector('.cm-content'));
+    await page.waitForFunction(()=>window.studioSnapshot && document.querySelector('#editor[aria-busy="false"] .cm-content'));
     const loadMs=Math.round(performance.now()-start);
     const request=(key,value,p=page)=>p.evaluate(async([key,value])=>{
       const res=await window.markdownStudio.request(key,value);

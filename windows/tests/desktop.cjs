@@ -20,7 +20,7 @@ const newPage=async(ctx,fn)=>{
   const pending=ctx.waitForEvent('page',{timeout:14000});
   await fn();
   const p=await pending;
-  await p.waitForSelector('.cm-content',{state:'attached',timeout:14000});
+  await p.waitForSelector('#editor[aria-busy="false"] .cm-content',{state:'attached',timeout:14000});
   return p;
 };
 
@@ -258,6 +258,8 @@ async function typing() {
     const {page:p,action,request,snapshot,ctx}=t;
     await p.locator('.cm-content').focus();
     await p.keyboard.type('# ');
+    // Verify the prefix separately before beginning the real IME composition.
+    await p.waitForFunction(()=>window.studioSnapshot()==='# ');
     const cdp=await ctx.newCDPSession(p);
     const compose=text=>cdp.send('Input.imeSetComposition',{text,selectionStart:text.length,selectionEnd:text.length});
     await compose('zhong');await compose("zhong'wen");

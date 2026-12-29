@@ -760,5 +760,7 @@ async function main() {
   native.onCommand(dispatch);
   loadFile(await request('initial'),true);
   await request('ready');
+  // The native host finishes transferring focus after the editor DOM exists.
+  $('editor').setAttribute('aria-busy','false');
 }
 main().catch(report);
