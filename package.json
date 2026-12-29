@@ -36,7 +36,7 @@
     "@lezer/highlight": "^1.2.5",
     "@lezer/markdown": "^1.8.3",
     "dompurify": "^3.5.2",
-    "electron": "^39.2.6",
+    "electron": "^43.10.1",
     "electron-builder": "^26.0.12",
     "esbuild": "^0.28.2",
     "highlight.js": "^11.13.0",
@@ -123,6 +123,12 @@
     "directories": {
       "output": "dist/2.2.0"
     }
+  },
+  "overrides": {
+    "semver@~7.7.3": "7.8.6",
+    "minimatch@^9": "11.0.30",
+    "minimatch@^10": "11.0.30",
+    "tar@^7": "8.2.3"
   },
   "dependencies": {
     "iconv-lite": "^0.7.3",
