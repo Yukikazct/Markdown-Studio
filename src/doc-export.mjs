@@ -1,5 +1,5 @@
 import {resolveReferences,referenceAt} from './equations.mjs';
-import {imageInfo,imageUrl} from './render.mjs';
+import {imageInfo,imageUrl,localImagePrefix} from './render.mjs';
 import {parseTable} from './model.mjs';
 
 // Rasterize local SVGs only in the exported Word/ODT copy for readers without SVG support.
@@ -51,7 +51,7 @@ export async function convertMarkdown(raw,model,root,{type,settings,inlineImage}
       const info=imageInfo(get());
       if (!info || type==='tex') return false;
       const url=imageUrl(info.src);
-      if (!url?.startsWith('studio-image:')) return false;
+      if (!url?.startsWith(localImagePrefix)) return false;
       add(async()=>{
         let data=await inlineImage(url);
         const svg=data.startsWith('data:image/svg+xml');

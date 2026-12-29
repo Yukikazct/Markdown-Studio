@@ -1,0 +1,52 @@
+/* The Win32 frame supplies the tabs, menu and toolbar. */
+:root {
+  --bar:0px;--foot:32px;--sidebar:#f6f7f9;--key:#0067b8;--tint:#0067b812;
+  --interface:"Segoe UI Variable Text","Segoe UI","Microsoft YaHei UI",sans-serif;
+  --mono:"Cascadia Mono","Consolas","Microsoft YaHei UI",monospace;
+  --quiet:#6f7680;--muted:#606975;--ink:#23272c;--hairline:#e3e6eb;
+}
+.titlebar {display:none}
+#layout {height:100vh}
+#side {background:var(--sidebar)}
+.side-tabs {height:44px;padding:3px 12px 0;gap:4px}
+.side-tabs button {font-size:13px}
+.side-tabs button.current::after {background:var(--key);left:25%;right:25%;height:3px}
+#side nav {padding-top:7px;scrollbar-gutter:auto}
+.tree-row {font-size:13px;border-radius:5px}
+.tree-row.active {color:var(--ink);background:var(--tint);position:relative}
+.tree-row.active::before {content:"";position:absolute;left:0;width:3px;border-radius:2px;height:16px;background:var(--key)}
+.side-foot,#status {border-top:1px solid var(--line);font-size:12px}
+#status {padding-left:12px;gap:5px}
+#encoding {font-size:12px}
+#status button:hover {background:var(--hover)}
+#editor .cm-scroller,.prose {scrollbar-gutter:stable}
+#editor .writing .cm-content {padding-top:32px}
+#preview {padding-top:32px}
+#editor .cm-gutters {font-variant-numeric:tabular-nums}
+#progress {height:2px;background:transparent}
+#progressBar {opacity:.9}
+input,select,button,.standard {border-radius:4px}
+dialog,#pop {border-radius:8px}
+dialog {width:460px}
+dialog h2 {font-size:17px}
+dialog footer {background:var(--sidebar);border-top:1px solid var(--line)}
+#dialogBody {max-height:calc(85vh - 118px)}
+#dialogBody small {font-size:12px}
+#dialogFoot button {min-width:92px;height:30px}
+.primary,.primary:hover {background:var(--key);border-color:var(--key);color:var(--paper)}
+#pop>button:hover {background:var(--hover);color:var(--ink)}
+#pop kbd {padding-left:20px}
+#toast {border-radius:6px;font-size:13px}
+@media(max-width:840px) {
+  #chapter {max-width:26%}
+  .side-foot,#status,#encoding {font-size:11px}
+  #status {gap:2px;padding-inline:6px}
+  #position {max-width:82px}
+}
+@media(max-width:705px) {
+  body:not(.no-sidebar) #chapter,body:not(.no-sidebar) #percent {display:none}
+  body:not(.no-sidebar) #status #position {max-width:74px}
+}
+@media(forced-colors:active) {
+  .tree-row.active {outline:1px solid Highlight}
+}

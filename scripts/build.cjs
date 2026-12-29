@@ -2,10 +2,11 @@ const fs=require('node:fs');
 const path=require('node:path');
 const esbuild=require('esbuild');
 
-const out='renderer/build';
+const windows=process.argv.includes('--windows');
+const out=windows?'windows/build/web':'renderer/build';
 fs.mkdirSync(out,{recursive:true});
 const result=esbuild.buildSync({
-  entryPoints:['src/app.mjs'],bundle:true,format:'iife',target:'chrome142',
+  entryPoints:['src/app.mjs'],bundle:true,format:'iife',target:windows?'chrome120':'chrome142',
   outfile:out+'/app.js',metafile:true,legalComments:'eof',minify:true,charset:'utf8',
   define:{'process.env.NODE_ENV':'"production"'}
 });
@@ -18,7 +19,8 @@ const css=fs.readFileSync('node_modules/katex/dist/katex.min.css','utf8')
   .replace(/src:url\((fonts\/[^)]+\.woff2)\)[^;}]*/g,(_,font)=>
     'src:url(data:font/woff2;base64,'+fs.readFileSync('node_modules/katex/dist/'+font).toString('base64')+') format("woff2")');
 fs.writeFileSync(out+'/katex.min.css',css);
-const notices=new Set(['node_modules/mermaid','node_modules/mathjax','node_modules/katex','node_modules/iconv-lite','node_modules/safer-buffer','node_modules/diff']);
+const notices=new Set(['node_modules/mermaid','node_modules/mathjax','node_modules/katex']);
+if (!windows) for (const name of ['iconv-lite','safer-buffer','diff']) notices.add('node_modules/'+name);
 for (const input of Object.keys(result.metafile.inputs)) {
   const m=input.match(/^(.*node_modules\/(?:@[^/]+\/)?[^/]+)/);
   if (m) notices.add(m[1]);

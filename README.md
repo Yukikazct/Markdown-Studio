@@ -4,9 +4,10 @@
 
 <h1 align="center">Markdown Studio</h1>
 
-<p align="center">在 Mac 上直接读写 Markdown，离线排版中文长文、数学公式和图表。</p>
+<p align="center">在 Windows 和 Mac 上直接读写 Markdown，离线排版中文长文、数学公式和图表。</p>
 
 <p align="center">
+  <a href="windows/README.md"><strong>Windows x64 版</strong></a> ·
   <a href="https://github.com/Yukikazct/Markdown-Studio/releases/latest"><strong>下载 macOS 版</strong></a> ·
   <a href="docs/使用说明.md">使用说明</a> ·
   <a href="docs/开发与验收.md">开发与验收</a> ·
@@ -15,7 +16,23 @@
   <a href="LICENSE">MITNC-1.1</a>
 </p>
 
-![写作模式下的章节大纲、可编辑公式和表格](docs/writing.png)
+![Windows 版的章节大纲、可编辑公式和表格](docs/windows-writing.png)
+
+## Windows x64
+
+本分支基于 2.2.0 增加 Windows 原生桌面程序。窗口、菜单、标签页和文件操作使用 C++ / Win32。两种版本都能离线编辑，无需安装 Electron 或 Node.js。
+
+- **轻量原生版**　`Markdown Studio Native.exe` 使用系统 RichEdit 和 MD4C 提供源码编辑、阅读和分栏预览，无需 WebView2。[查看原生版截图](docs/windows-native.png)
+- **完整版**　`Markdown Studio.exe` 用系统 WebView2 呈现内置的排版编辑器，支持离线公式、图表和多格式导出。[查看分栏截图](docs/windows-split.png)
+
+按 **Ctrl+O** 选择文稿，**Ctrl+/** 切换源码，**Ctrl+Shift+P** 打开分栏。详见 [Windows 使用与构建说明](windows/README.md)。
+
+在已安装 Visual Studio C++ 桌面开发工具、CMake 和 Node.js 的 Windows 电脑上，从本分支的仓库根目录执行以下命令即可生成 EXE、免安装 ZIP 和用户级安装程序。
+
+```powershell
+npm ci --ignore-scripts
+npm run dist:win
+```
 
 ## 2.2.0 的变化
 
@@ -24,7 +41,7 @@
 - 写作、源码、阅读和分栏按章节与段落定位。分栏编辑普通正文时只刷新相关内容。
 - 跨目录另存可自动复制被引用的本地图片，并更新副本里的相对路径。
 
-## 安装
+## macOS 安装
 
 当前源码版本为 **2.2.0**，适用于 **Apple Silicon Mac**，下载版本以发布页面为准。在 [Releases](https://github.com/Yukikazct/Markdown-Studio/releases/latest) 下载 DMG，打开后把 Markdown Studio 拖到「应用程序」。也可以下载应用 ZIP 并解压。
 
@@ -59,7 +76,7 @@
 
 PDF、HTML、PNG 和 TXT 可直接导出。Word、EPUB、OpenDocument 和 LaTeX 导出需要本机安装 [Pandoc](https://pandoc.org/installing.html)。
 
-## 从源码运行
+## macOS 从源码运行
 
 开发及打包在 macOS 上进行。需要 Node.js 22.14 或更高版本和 npm，已在 Node.js 24 上验证。
 
@@ -87,4 +104,4 @@ Copyright © 2026 [Yukikazct](https://github.com/Yukikazct)
 
 本项目原创内容采用 [MIT + No Capture License 1.1](LICENSE)（`LicenseRef-MITNC-1.1`）。该许可允许未被排除的个人和组织在遵守条款的前提下使用、修改、分发和商用。它属于源码可用许可，包含针对特定主体和用途的限制。详细条款以 [LICENSE](LICENSE) 为准，版本来源见 [the-shop/mitnc v1.1](https://github.com/the-shop/mitnc/tree/v1.1)。
 
-第三方组件保留各自的许可证。应用包的 `Contents/Resources` 中附有项目许可证、第三方声明以及 Electron 和 Chromium 的许可文件。
+第三方组件保留各自的许可证。Windows 版随附 `LICENSE.txt` 和 `THIRD_PARTY_NOTICES.txt`。macOS 应用包的 `Contents/Resources` 中附有项目许可证、第三方声明以及 Electron 和 Chromium 的许可文件。

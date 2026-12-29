@@ -1,10 +1,10 @@
 import {convertMarkdown} from './doc-export.mjs';
-import {renderMarkdown,enhance} from './render.mjs';
+import {renderMarkdown,enhance,localImagePrefix} from './render.mjs';
 import {escapeHtml as esc,analyze} from './model.mjs';
 import {request,notice} from './ui.mjs';
 
 function inlineImage(src) {
-  if (!src.startsWith('studio-image:')) return Promise.resolve(src);
+  if (!src.startsWith(localImagePrefix)) return Promise.resolve(src);
   return fetch(src).then(r=>{if(!r.ok)throw Error('图像未找到。');return r.blob();})
     .then(blob=>new Promise((resolve,reject)=>{
       const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;

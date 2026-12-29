@@ -145,12 +145,14 @@ export function codeHtml(source,lang='') {
 }
 md.renderer.rules.fence=(t,i)=>'<div class="code-block"'+sourceAttrs(t[i])+'>'+codeHtml(t[i].content.replace(/\n$/,''),t[i].info)+'</div>\n';
 
+// The Windows host serves private images under an intercepted, same-origin URL.
+export const localImagePrefix=globalThis.markdownStudio?.imagePrefix || 'studio-image://';
 export function imageUrl(src) {
   if (!src) return '';
   if (/^data:image\/(?:jpeg|png|gif|webp|svg\+xml|avif|bmp|tiff|x-icon);base64,/i.test(src)) return src;
   if (/^https?:\/\//i.test(src)) return settings.remote?src:'';
   if (/^[a-z0-9+.-]+:/i.test(src) && !/^file:\/\//i.test(src)) return '';
-  return 'studio-image://'+settings.id+'/image?path='+encodeURIComponent(src);
+  return localImagePrefix+settings.id+'/image?path='+encodeURIComponent(src);
 }
 export function sanitize(raw) {
   const safe=DOMPurify.sanitize(raw,{

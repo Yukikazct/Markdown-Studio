@@ -1,7 +1,7 @@
 import TurndownService from 'turndown';
 import {gfm} from 'turndown-plugin-gfm';
 import DOMPurify from 'dompurify';
-import {renderMarkdown} from './render.mjs';
+import {renderMarkdown,localImagePrefix} from './render.mjs';
 
 const converter=new TurndownService({headingStyle:'atx',bulletListMarker:'-',codeBlockStyle:'fenced',emDelimiter:'*'});
 converter.use(gfm);
@@ -51,7 +51,8 @@ function clean(root) {
     span.textContent=display?'$$\n'+node.dataset.tex+'\n$$':'$'+node.dataset.tex+'$';
     node.replaceWith(span);
   }
-  for (const img of root.querySelectorAll('img[src^="studio-image:"]')) {
+  for (const img of root.querySelectorAll('img[src]')) {
+    if (!img.src.startsWith(localImagePrefix)) continue;
     const path=new URL(img.src).searchParams.get('path');
     if(path) img.setAttribute('src',path);
   }

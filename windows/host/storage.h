@@ -1,0 +1,26 @@
+#pragma once
+#include "document.h"
+
+namespace studio {
+class Storage {
+    Path versionsFor(const Path& file) const;
+    Path draftPath(const Document& doc) const;
+public:
+    Path folder;
+    Json prefs = Json::object();
+    std::vector<Path> recent;
+    Json placement;
+    explicit Storage(Path root);
+    void write() const;
+    void addRecent(const Path& file);
+    void storeDraft(const Document& doc, const std::string& text) const;
+    void discard(const Document& doc) const;
+    Json drafts(const std::set<std::string>& active) const;
+    Json draft(std::string key) const;
+    void finishRecovery(Document& doc) const;
+    Json versions(const Path& file) const;
+    void remember(const Document& doc) const;
+    std::string version(const Path& file, const std::string& key) const;
+    void clearHistory(const Path& file) const;
+};
+} // namespace studio

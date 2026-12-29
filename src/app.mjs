@@ -74,6 +74,7 @@ function appearance(rerender=false) {
   body.classList.toggle('typewriter',!!prefs.typewriter);
   const fonts={sans:'"Helvetica Neue",-apple-system,"PingFang SC",sans-serif',
     serif:'"Charter","Songti SC","STSong",serif',mono:'var(--mono)'};
+  Object.assign(fonts,native.fonts);
   for (const [key,value] of Object.entries({
     'font-size':prefs.size+'px','leading':String(prefs.leading),'measure':prefs.width+'px','body-font':fonts[prefs.font]||fonts.sans
   })) body.style.setProperty('--'+key,value);
@@ -461,6 +462,14 @@ function viewsMenu() {
 
 async function command(action,param) {
   switch(action) {
+    case 'insertImages':
+      if (param.id===doc.id && param.items?.length)
+        insert(param.items.map(({link,name})=>mdLink(name,link,true)).join('\n\n'));
+      return;
+    case 'insertPlain':
+      if (document.activeElement?.matches('input,textarea')) document.execCommand('insertText',false,param);
+      else if (!$('modal').open && mode!=='preview') insert(param);
+      return;
     case 'load':return loadFile(param);
     case 'notice':return notice(param,5500);
     case 'refreshLibrary':

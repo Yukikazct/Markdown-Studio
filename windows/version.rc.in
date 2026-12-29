@@ -1,0 +1,24 @@
+1 VERSIONINFO
+ FILEVERSION @NUMBERS@
+ PRODUCTVERSION @NUMBERS@
+ FILEOS VOS_NT_WINDOWS32
+ FILETYPE VFT_APP
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "080404B0"
+    BEGIN
+      VALUE "FileDescription", "Markdown Studio\0"
+      VALUE "FileVersion", "@VERSION@\0"
+      VALUE "InternalName", "MarkdownStudio\0"
+      VALUE "LegalCopyright", "Copyright (c) 2026 Yukikazct · LicenseRef-MITNC-1.1\0"
+      VALUE "OriginalFilename", "Markdown Studio.exe\0"
+      VALUE "ProductName", "Markdown Studio for Windows\0"
+      VALUE "ProductVersion", "@VERSION@\0"
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x0804, 1200
+  END
+END

@@ -14,3 +14,5 @@ tests/results/
 *.dmg
 *.blockmap
 *.app/
+windows/build/
+windows/.vs/
