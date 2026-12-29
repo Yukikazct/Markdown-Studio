@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-__HASH__'; img-src data:; base-uri 'none'; form-action 'none'; connect-src 'none'">
+<title>Word 交稿检查 · Markdown Studio</title>
+<link rel="icon" href="data:,">
+<style>__CSS__</style>
+</head>
+<body>
+<header class="bar">
+  <div class="brand"><svg viewBox="0 0 34 34" width="32" height="32" aria-hidden="true">
+    <rect width="34" height="34" rx="10" fill="#163c42"/><path d="M8 24V10l9 10 9-10v14" stroke="#fff" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="26" cy="24" r="2.3" fill="#88e0b5"/>
+  </svg> Markdown Studio</div>
+  <button class="textbtn privacy" id="about"><i data-icon="ShieldCheck"></i>离线运行 · 隐私说明</button>
+</header>
+<main>
+  <div class="hero">
+    <div><h1>Word 交稿检查</h1>
+    <p>粘贴老师的要求，看看作业里还有哪些格式需要调整。</p></div>
+    <button type="button" class="outline" id="demo"><i data-icon="Play"></i>用统计作业试一次</button>
+  </div>
+  <div class="workspace">
+    <section class="inputs" aria-label="文档和要求">
+      <div class="section-head"><h2><span>1</span>选择作业</h2><button id="reset" class="textbtn" hidden>清空</button></div>
+      <input type="file" id="file" accept=".docx" hidden>
+      <button id="drop"><i data-icon="FileUp"></i><strong id="filename">拖入或选择 Word 文档</strong>
+        <small id="filehint">.docx · 最大 32 MB · 原文件不会被修改</small></button>
+      <div class="section-head"><h2><span>2</span>老师的要求</h2><span>可选</span></div>
+      <textarea id="notice" rows="5" aria-label="老师的要求" spellcheck="false" autocomplete="off" placeholder="可以直接粘贴群通知，例如正文小四宋体，1.5 倍行距，至少 1500 字，按学号_姓名_题目命名。"></textarea>
+      <div id="msg" role="status">留空可检查占位符、对话标记和未清理的修订。</div>
+      <button type="button" class="primary" id="run" disabled>开始检查 <i data-icon="ArrowRight"></i></button>
+      <div id="summary" hidden></div>
+    </section>
+    <section class="output" id="output" aria-label="检查清单" tabindex="-1">
+      <div class="section-head"><h2>检查清单</h2><div class="buttons"><button id="download" class="textbtn" hidden>下载样稿</button><button id="copy" class="textbtn" hidden><i data-icon="Copy"></i>复制清单</button></div></div>
+      <div id="empty">
+        <svg viewBox="0 0 308 194" width="288" role="img" aria-label="一份作业与格式核对标记">
+          <ellipse cx="157" cy="164" rx="107" ry="10" fill="#e5eeeb"/>
+          <g transform="rotate(-11 135 88)"><rect x="80" y="22" width="108" height="134" rx="7" fill="#d6eae3" stroke="#a4beb3" stroke-width="1.5"/></g>
+          <rect x="101" y="16" width="116" height="148" rx="7" fill="#fff" stroke="#55706a" stroke-width="1.7"/>
+          <path d="M137 39h44M119 57h80M119 66h63M119 76h74M119 135h35M119 144h49" fill="none" stroke="#b2c8c2" stroke-width="4" stroke-linecap="round"/>
+          <path d="M137 39h44" stroke="#305d54" stroke-width="6" stroke-linecap="round"/>
+          <path d="M117 89h83v31h-83zM117 101h83M117 110h83M144 89v31M173 89v31" stroke="#70b899" fill="#e8f6ef"/>
+          <rect x="51" y="53" rx="7" width="52" height="29" fill="#ffe8af" stroke="#ac7928" stroke-width="1.3"/>
+          <text x="77" y="72" font-size="13" font-weight="600" text-anchor="middle" fill="#845922">小四</text>
+          <g stroke="#205745" stroke-width="1.8"><circle cx="211" cy="125" r="28" fill="#baf2d8"/><path d="m198 124 9 9 17-19" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/></g>
+          <path d="M248 56v17m-8-9h16M60 115v11m-5-5h10" stroke="#6aa992" stroke-width="2.2" stroke-linecap="round"/>
+        </svg>
+        <h3></h3>
+        <p></p>
+        <button id="try" class="textbtn">查看示例检查结果 <i data-icon="ArrowRight"></i></button>
+      </div>
+      <div id="report" hidden></div>
+    </section>
+  </div>
+  <section class="notes">
+    <div><i data-icon="Info"></i><div><strong>这份清单能确认什么？</strong><p>检查常见排版和编号文献数量。只读普通段落，字体与字号取每段最长文字片段。正文按汉字和英文单词估算，排除已识别的标题、表格、公式和参考文献等。请在 Word 或 WPS 中复核封面与分页。</p></div></div>
+    <div><i data-icon="FileCheck2"></i><div><strong>需要根据要求重新排版？</strong><p>Windows 完整版可以粘贴 AI 回答或 Markdown，套用课程格式并导出可编辑 Word 和 PDF。此体验页只读检查已有文档。</p></div></div>
+  </section>
+</main>
+<footer><span>Markdown Studio　__VERSION__ · 本地体验</span><button class="textbtn" id="licenses">许可与第三方声明</button></footer>
+<dialog id="info" aria-labelledby="infoTitle">
+  <div class="section-head"><h2 id="infoTitle"></h2><button id="close" class="textbtn" aria-label="关闭"><i data-icon="X"></i></button></div>
+  <div id="statement">这个 HTML 文件可以断网使用，页面没有服务器、跟踪代码或外部字体。只读取你选择的文档和填入的通知，不写入本机历史记录，也不会修改原文件。<br><br>文档在当前页面内存中处理。检查结束后可以点击“清空”或关闭页面。只有主动点击复制时，内容才会进入剪贴板。剪贴板同步由你的设备设置决定。<br><br>通知识别使用有限的文字规则，可能有遗漏或误判。只检查部分格式和标记，不判断内容真实性、AI 使用情况或是否符合课程全部要求。</div>
+  <pre id="noticeText" hidden>__LICENSES__</pre>
+</dialog>
+<script>__SCRIPT__</script>
+</body>
+</html>
