@@ -1,4 +1,4 @@
-import {EditorState,Compartment,EditorSelection,Transaction} from '@codemirror/state';
+import {EditorState,Compartment,Transaction} from '@codemirror/state';
 import {EditorView,keymap,lineNumbers,highlightActiveLine,highlightActiveLineGutter,placeholder} from '@codemirror/view';
 import {history,historyKeymap,defaultKeymap,indentWithTab} from '@codemirror/commands';
 import {markdown,markdownLanguage} from '@codemirror/lang-markdown';
@@ -7,7 +7,8 @@ import {findNext,findPrevious,closeSearchPanel,searchPanelOpen} from '@codemirro
 import {imageReferences} from './image-references.mjs';
 import {copyValue,pastedMarkdown} from './clipboard.mjs';
 import {escapeHtml as esc,slugBase} from './model.mjs';
-import {configureRenderer,renderMarkdown,enhance} from './render.mjs';
+import {PreviewUpdates} from './preview.mjs';
+import {configureRenderer} from './render.mjs';
 import {modelField,liveExtensions,actions,activate,replaceRange} from './live.mjs';
 import {takeAction,writingKeys,selectionText} from './commands.mjs';
 import {flushCell,pendingText,resetCell} from './table.mjs';
@@ -28,13 +29,28 @@ const defaults={
 let rereading=false;
 let doc,view,clean,side,prefs={...defaults},nativeDark=false;
 let dirty=false,cellDirty=false,mode='writing',lastEdit='writing',loading=false,autosaveBlocked=false;
-let draftTimer,statsTimer,previewTimer,saveTimer,positionFrame,activeSave,previewVersion=0;
+let draftTimer,outlineTimer,saveTimer,positionFrame,activeSave;
 const presentation=new Compartment();
 const stats={};
+let characters=0,statisticsFor;
+const countCharacters=text=>text.replace(/\s/g,'').length;
+function refreshCount(update) {
+  if (!update)characters=countCharacters(view.state.doc.toString());
+  else update.changes.iterChanges((a,b,_c,_d,insert)=>{
+    characters+=countCharacters(insert.toString())-countCharacters(update.startState.sliceDoc(a,b));
+  });
+  const label=characters.toLocaleString('zh-CN')+' 字';
+  if ($('count').textContent!==label)$('count').textContent=label;
+  $('count').title='文稿统计';
+}
+$('count').addEventListener('pointerenter',()=>{if(view)calculateStats();});
 const preview=$('preview'), reading=$('reading');
 const position=new DocumentPosition({view:()=>view,mode:()=>mode,model:()=>model(),reading,preview,changed:()=>track()});
 const place=new Place({position,doc:()=>doc,prefs:()=>prefs,view:()=>view,mode:()=>mode,jump:h=>h.line?jump(h):goHeading(h)});
 const model=()=>view.state.field(modelField);
+const updates=new PreviewUpdates({root:preview,reading,position,view:()=>view,
+  active:()=>mode==='preview'||mode==='split',complete:()=>{readerFind.refresh();track();},report});
+const paintPreview=()=>updates.paint().catch(report);
 const snapshot=()=>pendingText(view.state.doc.toString());
 window.studioSnapshot=snapshot;
 function saveData(includeImages=true) {
@@ -143,8 +159,10 @@ async function save(saveAs=false,asUtf8=false,automatic=false) {
   } finally {if (activeSave===promise) activeSave=null;}
 }
 function calculateStats() {
+  if (statisticsFor===view.state.doc)return;
+  statisticsFor=view.state.doc;
   const text=view.state.doc.toString();
-  const chars=text.replace(/\s/g,'').length;
+  const chars=characters;
   const source=model();
   let start=0;const pieces=[];
   for (const block of source.blocks) {
@@ -163,7 +181,6 @@ function calculateStats() {
   stats['行数']=view.state.doc.lines;
   stats['标题']=model().headings.length;
   stats['阅读时间']=Math.max(1,Math.ceil(han/400+words/200))+' 分钟';
-  $('count').textContent=chars.toLocaleString('zh-CN')+' 字';
   $('count').title='预计阅读 '+stats['阅读时间'];
 }
 function updateOutline() {
@@ -175,12 +192,10 @@ function onEdit(update) {
   if (update.docChanged) {
     position.cancel();
     updateDirty();
-    clearTimeout(statsTimer);
-    statsTimer=setTimeout(()=>{calculateStats();updateOutline();},110);
-    if (mode==='split'||mode==='preview') {
-      clearTimeout(previewTimer);
-      previewTimer=setTimeout(paintPreview,95);
-    }
+    clearTimeout(outlineTimer);
+    refreshCount(update);
+    outlineTimer=setTimeout(updateOutline,110);
+    updates.edit(update);
   }
   if (update.selectionSet || update.docChanged || update.viewportChanged) {
     track(update.selectionSet);
@@ -202,15 +217,6 @@ function track(selection=false) {
     const list=model().headings;
     side.select(selection && mode!=='preview'?headingBefore(list,head):position.currentIndex());
   });
-}
-async function paintPreview() {
-  if (mode!=='preview' && mode!=='split') return;
-  const id=++previewVersion,top=reading.scrollTop;
-  preview.innerHTML=renderMarkdown(view.state.doc.toString(),model());
-  position.index.rebuild(preview);
-  reading.scrollTop=top;
-  await enhance(preview);
-  if (previewVersion===id) {readerFind.refresh();position.reflow();track();}
 }
 function goTo(pos,focus=true) {
   const at=Math.max(0,Math.min(view.state.doc.length,pos));
@@ -264,8 +270,8 @@ function setMode(next,persist=true) {
   $('viewName').textContent=modeNames[mode];
   $('sourceBtn').classList.toggle('selected',mode==='source');
   if (view && previous!==mode) view.dispatch({effects:presentation.reconfigure(modeExtension())});
-  if (view && (mode==='split'||mode==='preview')) paintPreview().catch(report);
-  else {preview.replaceChildren();position.index.clear();}
+  if (view && (mode==='split'||mode==='preview')) paintPreview();
+  else updates.reset(true);
   if (persist) setPreferences({mode});
   if (view) {
     if (mode!=='preview') view.focus();
@@ -280,8 +286,8 @@ function loadFile(data,first=false) {
   readerFind.close();
   loading=true;
   resetCell();
-  clearTimeout(draftTimer);clearTimeout(saveTimer);clearTimeout(statsTimer);clearTimeout(previewTimer);
-  previewVersion++;
+  clearTimeout(draftTimer);clearTimeout(saveTimer);clearTimeout(outlineTimer);
+  updates.reset(true);
   const {text,prefs:stored,dark,...meta}=data;
   doc=meta;
   nativeDark=dark;
@@ -317,9 +323,10 @@ function loadFile(data,first=false) {
   clean=state.doc;
   loading=false;
   updateDirty(true);metadata();
-  side.refresh();updateOutline();calculateStats();
+  statisticsFor=null;
+  side.refresh();updateOutline();refreshCount();
   reading.scrollTop=0;
-  if (mode==='preview'||mode==='split') paintPreview().catch(report);
+  if (mode==='preview'||mode==='split') paintPreview();
   if (mode!=='preview') view.focus();
   if (mode==='writing' && !doc.line && !doc.anchor) {
     const marker=state.doc.line(1).text.match(/^#{1,6}[ \t]+/);

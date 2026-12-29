@@ -214,17 +214,18 @@ function mathReady() {
   return mjReady;
 }
 const formulas=new Map();
-async function typeset(node) {
+async function typeset(node,valid) {
   if (node.dataset.rendered) return;
   const tex=node.dataset.tex || '', display=node.classList.contains('tex-block');
-  const key=settings.engine+display+tex;
+  const engine=settings.engine,key=engine+display+tex;
   node.dataset.rendered='1';
   node.title=tex;
   try {
     if (formulas.has(key)) node.innerHTML=formulas.get(key);
     else {
-      if (settings.engine!=='katex') await mathReady();
-      if (settings.engine==='katex') throw Error('KaTeX');
+      if (engine!=='katex') await mathReady();
+      if (!valid(node))return;
+      if (engine==='katex') throw Error('KaTeX');
       const result=window.MathJax.tex2svg(tex,{display,em:16,ex:8,containerWidth:900});
       if (result.querySelector('merror,[data-mjx-error]')) throw Error('LaTeX');
       node.replaceChildren(result);
@@ -232,34 +233,73 @@ async function typeset(node) {
       if (formulas.size>260) formulas.delete(formulas.keys().next().value);
     }
   } catch {
-    try { katex.render(tex,node,{displayMode:display,throwOnError:true,trust:false,strict:'ignore'}); }
+    if (!valid(node))return;
+    try {
+      katex.render(tex,node,{displayMode:display,throwOnError:true,trust:false,strict:'ignore'});
+      formulas.set(key,node.innerHTML);
+      if (formulas.size>260) formulas.delete(formulas.keys().next().value);
+    }
     catch { node.textContent=tex;node.classList.add('math-error');node.title='请检查公式语法'; }
   }
 }
-let sequence=0,graphLoad;
-async function drawGraph(node) {
-  if (node.dataset.rendered || !node.querySelector('pre')) return;
+let sequence=0,graphTheme,graphQueue=Promise.resolve();
+const graphs=new Map();
+function graphCopy(markup,id) {
+  const template=document.createElement('template');
+  template.innerHTML=markup;
+  const ids=new Map();
+  for(const item of template.content.querySelectorAll('[id]')){
+    const unique=id+'-'+ids.size;
+    ids.set(item.id,unique);item.id=unique;
+  }
+  // Mermaid uses IDs in marker references, embedded CSS and accessibility labels.
+  const references=s=>s.replace(/#([\w-]+)/g,(all,key)=>ids.has(key)?'#'+ids.get(key):all);
+  for(const item of template.content.querySelectorAll('*')){
+    for(const attr of [...item.attributes]){
+      if (attr.value.includes('#'))item.setAttribute(attr.name,references(attr.value));
+      if (/^aria-(labelledby|describedby)$/.test(attr.name))
+        item.setAttribute(attr.name,attr.value.split(' ').map(key=>ids.get(key)||key).join(' '));
+    }
+    if(item.localName==='style')item.textContent=references(item.textContent);
+  }
+  return template.content;
+}
+async function drawGraph(node,valid) {
+  const pre=node.querySelector('pre');
+  if (node.dataset.rendered || !pre) return;
   node.dataset.rendered='1';
+  const graph=pre.textContent,theme=settings.dark?'dark':'neutral',key=theme+'\n'+graph;
+  const id='studio-graph-'+(++sequence);
   try {
-    if (!graphLoad) graphLoad=script('mermaid.js').then(()=>{
-      window.mermaid.initialize({startOnLoad:false,theme:settings.dark?'dark':'neutral',securityLevel:'strict',
-        flowchart:{htmlLabels:false},htmlLabels:false,suppressErrorRendering:true,maxTextSize:50000,
-        fontFamily:'-apple-system, PingFang SC, sans-serif'});
+    const task=graphQueue.then(async()=>{
+      if(!valid(node))return;
+      if(graphs.has(key))return graphs.get(key);
+      await script('mermaid.js');
+      if (!valid(node))return;
+      if(graphTheme!==theme){
+        window.mermaid.initialize({startOnLoad:false,theme,securityLevel:'strict',
+          flowchart:{htmlLabels:false},htmlLabels:false,suppressErrorRendering:true,maxTextSize:50000,
+          fontFamily:'-apple-system, PingFang SC, sans-serif'});
+        graphTheme=theme;
+      }
+      const {svg}=await window.mermaid.render(id,graph);
+      const markup=DOMPurify.sanitize(svg,{USE_PROFILES:{svg:true,svgFilters:true},FORBID_TAGS:['script','foreignObject','image','a']});
+      if(markup.length<512000)graphs.set(key,markup);
+      if(graphs.size>32)graphs.delete(graphs.keys().next().value);
+      return markup;
     });
-    await graphLoad;
-    const graph=node.querySelector('pre').textContent;
-    const id='studio-graph-'+(++sequence);
-    const {svg}=await window.mermaid.render(id,graph);
-    const graphic=DOMPurify.sanitize(svg,{USE_PROFILES:{svg:true,svgFilters:true},FORBID_TAGS:['script','foreignObject','image','a']});
-    node.innerHTML=graphic;
+    graphQueue=task.catch(()=>{});
+    const graphic=await task;
+    if (graphic && valid(node))node.replaceChildren(graphCopy(graphic,id));
   } catch {
+    if(!valid(node))return;
     node.classList.add('diagram-error');
     node.title='暂时无法渲染，点击检查图表语法';
   }
 }
-export async function enhance(root) {
+export async function enhance(root,valid=()=>true) {
   await Promise.all([
-    ...Array.from(root.querySelectorAll('.tex[data-tex]'),typeset),
-    ...Array.from(root.querySelectorAll('.diagram'),drawGraph)
+    ...Array.from(root.querySelectorAll('.tex[data-tex]'),node=>typeset(node,valid)),
+    ...Array.from(root.querySelectorAll('.diagram'),node=>drawGraph(node,valid))
   ]);
 }

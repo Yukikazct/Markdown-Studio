@@ -2,7 +2,7 @@ import {$,request,report,menu,dialog,inputRow} from './ui.mjs';
 import {icon} from './icons.mjs';
 
 export function sidebar({getDocument,pref,jump,place}) {
-  let tab='outline',visible=true,width=228,headings=[],headKey='',active=-1;
+  let tab='outline',visible=true,width=228,headings=[],active=-1;
   let flat=false,version=0;
   const collapsed=new Set(),expanded=new Set();
   const setWidth=v=>{
@@ -248,14 +248,12 @@ export function sidebar({getDocument,pref,jump,place}) {
       $('folderBtn').title=doc.root||'打开文件夹';
       if (tab==='files') paintFiles().catch(report);
     },
-    reset(){onlyStars=false;filtered=[];windowStart=-1;outline.scrollTop=0;collapsed.clear();active=-1;headKey='';$('sideInput').value='';},
+    reset(){onlyStars=false;filtered=[];windowStart=-1;outline.scrollTop=0;collapsed.clear();active=-1;headings=[];$('sideInput').value='';},
     headings(next){
-      const key=next.map(h=>h.level+' '+h.title).join('\n');
-      headings=next;
-      if (key!==headKey || !key) {
-        headKey=key;
-        if (tab==='outline') paintOutline();
-      }
+      const redraw=!headings.length || next.length!==headings.length ||
+        next.some((h,i)=>h.title!==headings[i].title || h.level!==headings[i].level);
+      headings=next; // Update source offsets even when labels did not change.
+      if (redraw && tab==='outline') paintOutline();
     },
     current(){return tab;}
   };
