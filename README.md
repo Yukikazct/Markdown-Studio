@@ -10,6 +10,7 @@
   <a href="https://github.com/Yukikazct/Markdown-Studio/releases/latest"><strong>下载 macOS 版</strong></a> ·
   <a href="docs/使用说明.md">使用说明</a> ·
   <a href="docs/开发与验收.md">开发与验收</a> ·
+  <a href="docs/split.png">分栏截图</a> ·
   <a href="示例/读懂正态分布.md">示例文稿</a> ·
   <a href="LICENSE">MITNC-1.1</a>
 </p>
@@ -25,7 +26,7 @@
 
 ## 安装
 
-当前版本适用于 **Apple Silicon Mac**。在 [Releases](https://github.com/Yukikazct/Markdown-Studio/releases/latest) 下载 DMG，打开后把 Markdown Studio 拖到「应用程序」。也可以下载应用 ZIP 并解压。
+当前源码版本为 **2.2.0**，适用于 **Apple Silicon Mac**，下载版本以发布页面为准。在 [Releases](https://github.com/Yukikazct/Markdown-Studio/releases/latest) 下载 DMG，打开后把 Markdown Studio 拖到「应用程序」。也可以下载应用 ZIP 并解压。
 
 应用使用本地 ad hoc 签名，未经过 Apple Developer ID 签名和公证。macOS 首次打开时可能出现安全提示。请核对下载来源和发布页提供的 SHA-256 校验值。
 
