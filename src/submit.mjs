@@ -42,7 +42,7 @@ function validateName(name) {
   if (/\.(docx?|pdf|zip)$/i.test(name)) return '文件扩展名会自动添加，请删掉文件名末尾的扩展名。';
 }
 export async function submission({doc,text,prefs,jump,initial,active}) {
-  let selected,previous=memory.get(doc);
+  const previous=memory.get(doc);
   const suggested=suggestedBase(doc,text);
   const state=previous||{format:defaultPublication(text,prefs),rules:normalizeRules(),type:'docx',entered:{},name:suggested};
   state.fields={...namingFields(text),...state.entered};
@@ -102,10 +102,10 @@ export async function submission({doc,text,prefs,jump,initial,active}) {
         find('.check-heading').textContent=n?'请核对以下 '+n+' 项'+(checks.issues.length>=300?'（仅显示部分）':''):'检查完成，未发现常见格式问题';
         rows.replaceChildren();
         for (const issue of problems) {
-          const b=document.createElement('button'),text=document.createElement('span');
+          const b=document.createElement('button'),label=document.createElement('span');
           b.type='button';b.dataset.issue=issue.code;b.dataset.severity=issue.severity;
-          text.textContent=issue.title;
-          b.append(icon('CircleAlert',15),text);
+          label.textContent=issue.title;
+          b.append(icon('CircleAlert',15),label);
           if (issue.line) {
             const pos=document.createElement('span');pos.textContent='第 '+issue.line+' 行';
             b.append(pos);
@@ -118,7 +118,12 @@ export async function submission({doc,text,prefs,jump,initial,active}) {
               if (issue.field==='pending') find('.rule-text').focus();else rules.focus();
               return;
             }
-            selected=issue;modal.close();
+            if (!active()) {log('原稿已经修改，请关闭窗口后重新检查。',true);return;}
+            // close() restores focus immediately but fires "close" later.
+            // Select the target before the next keystroke can reach the old caret.
+            modal.close();
+            jump(issue.from??text.length,issue.to??issue.from??text.length);
+            notice('修改后按 Ctrl+Alt+E 再次检查',3000);
           };
           rows.append(b);
         }
@@ -212,9 +217,4 @@ export async function submission({doc,text,prefs,jump,initial,active}) {
       };
     }
   });
-  if (selected && active()) {
-    if (selected.from===undefined) jump(text.length,text.length);
-    else jump(selected.from,selected.to);
-    notice('修改后按 Ctrl+Alt+E 再次检查',3000);
-  }
 }

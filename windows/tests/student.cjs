@@ -102,9 +102,15 @@ async function checkIssues(t,tmp) {
   assert.deepEqual(await p.locator('.preview-sheet tbody td').allTextContents(),['A','8','12']);
   assert.match(await t.snapshot(),/\| 组别 \| 分数 \|\n\| --- \| --- \|/);
   await t.windowShot('warnings');
+  const before=await t.snapshot();
+  await p.evaluate(()=>document.addEventListener('click',()=>{
+    window.selectionDuringClick=String(getSelection());
+  },{once:true}));
   await p.locator('[data-issue=placeholder]').first().click();
   await p.keyboard.insertText('正确的内容');
   await p.waitForFunction(()=>window.studioSnapshot().includes('正确的内容'));
+  assert.equal(await p.evaluate(()=>window.selectionDuringClick),'【填写：研究目的】');
+  assert.equal(await t.snapshot(),before.replace('【填写：研究目的】','正确的内容'));
   assert.doesNotMatch(await t.snapshot(),/【填写/);
   await t.action('export','pdf');
   await p.waitForSelector('#modal.submission[open]');
