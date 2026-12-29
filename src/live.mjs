@@ -204,7 +204,7 @@ class InlineWidget extends WidgetType {
       node.onclick=e=>{e.preventDefault();e.stopPropagation();view.state.facet(actions).follow(href);};
       return node;
     } else if (type==='image') {
-      const info=imageInfo(raw);
+      const info=imageInfo(raw) || (text && {src:text,alt:raw.match(/^!\[([^\]]*)\]/)?.[1]});
       const src=info&&imageUrl(info.src);
       if (src) {
         const img=document.createElement('img');
@@ -341,7 +341,12 @@ function decorateInline(view) {
         const text=state.sliceDoc(from,to);
         if (inside) { mark(from,to,'editing-inline');return false; }
         if (name==='Formula') hide(from,to,new InlineWidget('formula',from,resolveReferences(inlineFormula(text)?.tex||text,model.labels),text));
-        else if (name==='Image') hide(from,to,new InlineWidget('image',from,'',text));
+        else if (name==='Image') {
+          const label=ref.node.getChild('LinkLabel');
+          const key=(label && state.sliceDoc(label.from+1,label.to-1)) || text.match(/^!\[([^\]]+)\]/)?.[1];
+          const resolved=!ref.node.getChild('URL') && key && model.references.get(key.toLowerCase())?.url;
+          hide(from,to,new InlineWidget('image',from,resolved||'',text));
+        }
         else if (name==='Emoji') hide(from,to,new InlineWidget('emoji',from,emojiText(text),text));
         else if (name==='Entity') hide(from,to,new InlineWidget('html',from,text,text));
         else if (/^<br\s*\/?>$/i.test(text)) hide(from,to,new InlineWidget('br',from,'',text));

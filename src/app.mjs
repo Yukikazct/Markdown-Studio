@@ -1,9 +1,10 @@
-import {EditorState,Compartment,EditorSelection} from '@codemirror/state';
+import {EditorState,Compartment,EditorSelection,Transaction} from '@codemirror/state';
 import {EditorView,keymap,lineNumbers,highlightActiveLine,highlightActiveLineGutter,placeholder} from '@codemirror/view';
 import {history,historyKeymap,defaultKeymap,indentWithTab} from '@codemirror/commands';
 import {markdown,markdownLanguage} from '@codemirror/lang-markdown';
 import {syntaxHighlighting,defaultHighlightStyle,indentUnit} from '@codemirror/language';
 import {findNext,findPrevious,closeSearchPanel,searchPanelOpen} from '@codemirror/search';
+import {imageReferences} from './image-references.mjs';
 import {copyValue,pastedMarkdown} from './clipboard.mjs';
 import {escapeHtml as esc,slugBase} from './model.mjs';
 import {configureRenderer,renderMarkdown,enhance} from './render.mjs';
@@ -34,6 +35,12 @@ const place=new Place({doc:()=>doc,prefs:()=>prefs,view:()=>view,mode:()=>mode,j
 const model=()=>view.state.field(modelField);
 const snapshot=()=>pendingText(view.state.doc.toString());
 window.studioSnapshot=snapshot;
+function saveData(includeImages=true) {
+  const text=snapshot();
+  const images=includeImages && doc.path?imageReferences(text,cellDirty?null:model()):[];
+  return {id:doc.id,text,images};
+}
+window.studioSaveData=saveData;
 function setPreferences(patch,save=true) {
   Object.assign(prefs,patch);
   if (save) request('prefs',patch).catch(report);
@@ -97,7 +104,14 @@ function updateDirty(force=false) {
 }
 function setClean(result) {
   if (result.id!==doc.id) return;
-  const {text,...meta}=result;
+  const {text,changes,previousText,...meta}=result;
+  if (changes?.length) {
+    // Never replace input received while a native save sheet was open.
+    if (snapshot()===previousText) {
+      flushCell();
+      view.dispatch({changes,annotations:Transaction.addToHistory.of(false)});
+    } else notice('另存期间有新编辑，已保留编辑内容。请核对图片路径。',5500);
+  }
   const pathChanged=doc.path!==meta.path;
   Object.assign(doc,meta);place.repath(doc.path);
   clean=view.state.toText(text);
@@ -112,8 +126,8 @@ async function save(saveAs=false,asUtf8=false,automatic=false) {
     await activeSave;
     if (!dirty && !saveAs) return;
   }
-  const id=doc.id, text=snapshot();
-  const promise=request('save',{id,text,saveAs,asUtf8,automatic});
+  const id=doc.id;
+  const promise=request('save',{...saveData(!automatic),saveAs,asUtf8,automatic});
   activeSave=promise;
   try {
     const result=await promise;

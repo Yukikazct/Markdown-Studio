@@ -6,6 +6,7 @@ const path = require('node:path');
 const { Document, atomicWrite, actualPath, markdownFile, imageFile, within } = require('./native/document');
 const { buildMenu, contextMenu } = require('./native/menu');
 const library = require('./native/library');
+const {prepareAssets,ImageProblem}=require('./native/assets');
 const { exportDocument } = require('./native/export');
 
 // Keep the 1.x storage origin, including the last local draft. Test profiles always stay isolated.
@@ -111,6 +112,31 @@ function getDrafts() {
     }).filter(Boolean).sort((a,b)=>b.date-a.date);
 }
 
+async function saveImages(c,dest,text,images) {
+  try {return await prepareAssets(c,dest,text,images);}
+  catch(error) {
+    if (!(error instanceof ImageProblem)) throw error;
+    const choice=await dialog.showMessageBox(c.win,{
+      type:'warning',message:'无法一起保存文稿中的图片',
+      detail:error.message+'\n仅保存原文会保留全部原始链接，副本中的相对路径图片可能无法显示。',
+      buttons:['取消','仅保存原文'],defaultId:0,cancelId:0,noLink:true
+    });
+    return choice.response===1?{text,changes:[],rollback(){}}:null;
+  }
+}
+async function writeCopy(c,doc,dest,request,force=false) {
+  const {id,text,images,asUtf8}=request;
+  const result=await saveImages(c,dest,text,images);
+  if (!result) return null;
+  try {
+    if (!alive(c) || id!==c.doc.id || findOpen(dest,c))
+      throw Error('文稿或保存位置已改变，请重新保存。');
+    if (result.changes.length && await c.win.webContents.executeJavaScript('window.studioSnapshot()')!==text)
+      throw Error('复制图片期间出现新编辑，已保留当前内容。请重新保存。');
+    const info=doc.save({id:doc.id,text:result.text,dest,force,asUtf8});
+    return {...result,info};
+  } catch (error) {result.rollback();throw error;}
+}
 async function save(c, request) {
   const {id,text,saveAs,asUtf8,automatic} = request;
   const doc = c.doc;
@@ -156,15 +182,17 @@ async function save(c, request) {
         c.lastVersion=Date.now();
       } catch {send(c,'notice','无法记录这次的本地历史版本。');}
     }
-    const info = doc.save({id,text,dest,force,asUtf8});
+    const result=await writeCopy(c,doc,dest,request,force);
+    if (!result) return {canceled:true};
+    const {info,changes}=result;
     c.welcome=false;
     if (!c.root || !within(c.root,dest)) c.root=path.dirname(dest);
     discardDraft(doc);
-    if (old!==dest) {remember(dest);refreshLibraries();}
+    if (old!==dest) {remember(dest);refreshLibraries(c);}
     updateTitle(c);
     const saved = {...info,root:c.root};
-    send(c,'saved',{...saved,text});
-    return saved;
+    send(c,'saved',{...saved,text:result.text,changes,previousText:changes.length?text:undefined});
+    return changes.length?{...saved,modifiedText:result.text}:saved;
   })();
   try { return await c.saving; } finally { c.saving=null; }
 }
@@ -181,10 +209,10 @@ async function confirmTransition(c) {
   });
   if (doc!==c.doc || result.response===1) return false;
   if (result.response===2) return true;
-  const text = await c.win.webContents.executeJavaScript('window.studioSnapshot()');
-  const resultSave = await save(c,{text,id:doc.id});
+  const data=await c.win.webContents.executeJavaScript('window.studioSaveData()');
+  const resultSave=await save(c,data);
   return !resultSave?.canceled && alive(c) && doc===c.doc &&
-    (await c.win.webContents.executeJavaScript('window.studioSnapshot()'))===text;
+    (await c.win.webContents.executeJavaScript('window.studioSnapshot()'))===(resultSave.modifiedText??data.text);
 }
 async function closeWindow(c) {
   if (c.confirming || decidingQuit || c.transition) return;
@@ -231,7 +259,8 @@ async function reopenEncoding(c,encoding) {
         if (findOpen(dest) || actualPath(dest)===actualPath(file))
           throw Error('请选择原文稿及其他已打开文稿以外的文件名。');
         const copy=new Document({text});
-        copy.save({id:copy.id,text,dest,asUtf8:true});
+        const data=await c.win.webContents.executeJavaScript('window.studioSaveData()');
+        if (data.text!==text || !await writeCopy(c,copy,dest,{...data,asUtf8:true})) return;
       }
     }
     if (!alive(c) || c.doc!==original || await snapshot()!==text || next.changedOnDisk())
@@ -352,8 +381,8 @@ function route(sender) {
   if (!alive(c) || sender!==c.win.webContents) throw Error('窗口已关闭。');
   return c;
 }
-function refreshLibraries() {
-  for (const other of contexts.values()) send(other,'refreshLibrary',{root:other.root,...other.doc.info()});
+function refreshLibraries(except) {
+  for (const other of contexts.values()) if (other!==except) send(other,'refreshLibrary',{root:other.root,...other.doc.info()});
 }
 async function organize(c,request) {
   const {file,op}=request;

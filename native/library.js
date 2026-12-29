@@ -68,7 +68,7 @@ async function imageResponse(contexts, request) {
     const ctx = [...contexts.values()].find(c=>c.doc.id === url.hostname);
     if (!ctx) throw Error();
     const link = url.searchParams.get('path');
-    const target = resolveLink(ctx, link);
+    const target=resolveLink(ctx,/^file:/i.test(link)?link:link.split(/[?#]/)[0]);
     if (!imageFile.test(target) || (!allowed(ctx,target) && !ctx.images.has(target))) throw Error();
     const ext = path.extname(target).slice(1).toLowerCase();
     const type = ({jpg:'jpeg',svg:'svg+xml',ico:'x-icon',tif:'tiff'})[ext] || ext;

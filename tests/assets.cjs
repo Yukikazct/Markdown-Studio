@@ -30,6 +30,16 @@ async function run(){
   },{filePath,response});
   try{
     await ctx.page.waitForSelector('.cm-content');
+    // A directory cannot be replaced by the Markdown document. Resources must roll back.
+    const invalid=path.join(dir,'失败.md');
+    fs.mkdirSync(invalid);
+    await choose(invalid);
+    const failed=await ctx.page.evaluate(()=>window.markdownStudio.request('save',{...window.studioSaveData(),saveAs:true}));
+    assert.match(failed.error,/普通文件/);
+    assert(!fs.existsSync(path.join(dir,'失败.assets')));
+    assert(!fs.readdirSync(dir).some(name=>name.startsWith('.studio-')));
+    assert.equal(await ctx.snapshot(),source);assert.equal(fs.readFileSync(file,'utf8'),source);
+    console.log('✓ 文稿落盘失败时回滚新图片和临时目录');
     await choose(dest);
     await ctx.action('saveAs');
     await ctx.page.waitForFunction(name=>document.querySelector('#fileName').textContent===name,path.basename(dest));
@@ -41,6 +51,7 @@ async function run(){
     assert.equal(fs.readFileSync(file,'utf8'),source);
     assert(saved.includes('标题')&&!saved.includes('甲/图')&&!saved.includes('乙/图'));
     assert(await ctx.page.locator('#unsaved').isHidden());
+    await ctx.page.waitForFunction(()=>[...document.querySelectorAll('#editor img')].filter(img=>img.naturalWidth===1040).length===4);
     await ctx.action('mode','preview');
     await ctx.page.waitForFunction(()=>[...document.querySelectorAll('#preview img')].filter(img=>img.naturalWidth===1040).length===4);
     assert.deepEqual(ctx.errors,[]);
